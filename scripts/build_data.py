@@ -10,7 +10,8 @@ What it does:
 - recipes made in production machines (en + fr names, duration, power, inputs, outputs; fluids in m³)
 - alternate flag: recipe shown by the game as "Alternate: …"; mam flag when M.A.M. research unlocks it, not a hard drive
 - default ("std") recipe per item and the list of every recipe producing it ("opts")
-- items: en/fr names, fluid, raw resource, stack size, sink points, category, FICSMAS flag
+- items: en/fr names, fluid, raw resource, stack size, sink points, category, FICSMAS flag, energy (solid fuels)
+- drone: drone port trip cost (fixed MJ + MJ per metre)
 - categories come from scripts/categories.json; unknown new items go to "Autres" (edit the file to place them)
 - extractors of raw resources (miners, pumps, resource well extractor + pressurizer): name, power, rate per minute
 - icons are NOT extracted from the game: the script only flags whether assets/images/items/<Item>.png exists
@@ -139,6 +140,10 @@ fx['res'] = [r for r in fx['res'] if r not in others]
 press = ext_cls['Build_FrackingSmasher_C']
 fx['press'] = dict(fr=fr_name.get(press['ClassName']) or press['mDisplayName'], mw=float(press['mPowerConsumption']))
 
+# Drone port: fuel cost of one round trip = fixed part + part per metre between the two ports.
+port = next(c for c in EN['FGBuildableDroneStation'] if c['ClassName'] == 'Build_DroneStation_C')
+drone = dict(trip=float(port['mTripPowerCost']), perM=float(port['mTripPowerPerMeterCost']))
+
 catf = json.load(open(os.path.join(root, 'scripts', 'categories.json'), encoding='utf-8'))
 EVENT = re.compile(r'Xmas|CandyCane|Fireworks|Gift|Snow')
 items, new_items = {}, []
@@ -155,20 +160,24 @@ for c in sorted(used):
         rec['ev'] = True
     if c in workshop:
         rec['ws'] = workshop[c]
+    mj = float(it.get('mEnergyValue', '0') or 0)
+    if mj and not rec['fl']:
+        rec['mj'] = mj
     items[c] = rec
 
 data = dict(
     meta=dict(title='Satisfactory – données de production',
               source='Fichiers du jeu CommunityResources/Docs (en-US.json, fr.json)',
               icons='Icônes 64 px issues du projet SatisfactoryTools (ressources du jeu, © Coffee Stain Studios)',
-              format={'items': 'classe -> {en, fr, fl (fluide), raw (ressource brute), ico, sink, cat, st (taille de pile ; fluides en litres), ev (FICSMAS), ws (recette standard de l\'atelier, sans recette standard en machine)}',
+              format={'items': 'classe -> {en, fr, fl (fluide), raw (ressource brute), ico, sink, cat, st (taille de pile ; fluides en litres), ev (FICSMAS), mj (énergie en MJ, objets solides combustibles), ws (recette standard de l\'atelier, sans recette standard en machine)}',
                       'recipes': 'classe -> {en, fr, alt, mam (alternative du M.A.M.), m (machine), t (s par cycle), mw (MW moyens à 100 %), i/o: [[objet, quantité par cycle]] ; fluides en m³}',
                       'std': 'objet -> recette par défaut', 'opts': 'objet -> toutes les recettes qui le produisent',
                       'machines': 'classe -> nom français', 'cats': 'ordre des catégories du catalogue',
-                      'extractors': 'classe -> {fr, mw, rate (/min à 100 % sur gisement normal), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur)}'}),
+                      'extractors': 'classe -> {fr, mw, rate (/min à 100 % sur gisement normal), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur)}',
+                      'drone': 'port de drones : {trip (MJ fixes par aller-retour), perM (MJ par mètre entre les ports)}'}),
     version='1.2 – fichiers du jeu (CommunityResources/Docs)',
     items=items, recipes=recipes, std=std, opts=opts,
-    machines={k: v['fr'] for k, v in machines.items()}, cats=catf['order'], extractors=extractors)
+    machines={k: v['fr'] for k, v in machines.items()}, cats=catf['order'], extractors=extractors, drone=drone)
 json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f"items {len(items)} · recipes {len(recipes)} (alt {sum(r['alt'] for r in recipes.values())}) · default recipes {len(std)}")
 if new_items:

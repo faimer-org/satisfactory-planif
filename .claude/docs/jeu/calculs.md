@@ -37,7 +37,8 @@
 - Trains mixtes : une composition par train.
 - Source « Ressources de Mon usine » : les ressources de l'usine active, choisie par des boutons ; le choix tapis / train / drones est gardé par usine.
 - Débit par quai = débit de la ressource ÷ ses quais (les trains identiques se partagent les mêmes quais) ; tapis par quai = ce débit ÷ un tapis du niveau choisi, arrondi au-dessus (2 au plus par construction).
-- Drones : 9 piles par trajet, batteries/min = drones × batteries par aller-retour / durée ; fluides impossibles.
+- Drones : 9 piles par trajet ; fluides impossibles.
+- Carburant des drones : énergie d'un aller-retour = 24 000 MJ + 6 MJ × distance entre les héliports en mètres (fichiers du jeu) ; carburant par aller-retour = cette énergie ÷ énergie du carburant choisi (batterie 6 000 MJ, etc.), fractions comprises (le port garde le reste) ; carburant/min = drones × carburant par aller-retour ÷ durée saisie. La durée ne sert qu'au nombre de drones et au débit, la distance qu'au carburant.
 - Héliports : 1 par drone au départ + 1 d'arrivée par ressource.
 - Affichage : « Comparaison » (une case par transport, détail du calcul en infobulle), puis « À construire » (un bloc par ressource ou par train mixte, avec la ligne de calcul visible pour le tactile), un total en cartes (trains, gares et quais, tapis, drones, MW) et des « Repères » numérotés, affichés seulement quand l'élément concerné est présent (train mixte, plusieurs trains ou locomotives, quais, héliports).
 - Tapis : niveaux 60 / 120 / 270 / 480 / 780 / 1 200 ; tuyaux 300 / 600 m³/min.
@@ -48,4 +49,5 @@
 - Extraction : une seule pureté par ressource ; pas de puits de ressources pour l'eau et le pétrole ; un seul puits (un pressuriseur) compté pour l'azote, le nombre de nœuds satellites variant d'un puits à l'autre.
 - Puissance moyenne seulement pour les machines à puissance variable.
 - Capacités wagon et drone reprises du wiki, non relues dans les fichiers du jeu.
+- Carburant des drones : distance à vol d'oiseau, le relief peut allonger le trajet ; distance prise pour l'aller entre les ports (voir [donnees.md](donnees.md)).
 - Pas de comparaison de coût de construction entre tapis, trains et drones.

@@ -19,6 +19,8 @@ npm test
 | Idem, calcaire en gisement pur | Mk.1 pur = 120/min ≥ 90 → 1 Foreuse Mk.1, 90/120 × 5 = 3,75 MW |
 | Lien `#usine:ModularFrameHeavy*2;;Stone=MinerMk3.Pure` | 180 calcaire/min sur gisement pur en Mk.3 : 180/480 × 45 = 16,88 MW ; « Partager » redonne le même lien |
 | Train, 1 400 minerai/min, aller-retour 4 min + arrêts | wagon 3 200 ÷ 4,9 min = 653,06/min → 3 wagons |
+| Drones, 400 minerai de fer/min, aller-retour 3 min, 2 km, batteries | 1 drone = 900 ÷ 3 = 300/min → 2 drones ; 24 000 + 6 × 2 000 = 36 000 MJ = 6 batteries par aller-retour ; 2 × 6 ÷ 3 = 4 batteries/min |
+| Idem en carburant de fusée conditionné | 36 000 ÷ 7 200 = 5 par aller-retour ; 2 × 5 ÷ 3 = 3,33/min |
 | Idem avec tapis Mk.3 vers les quais | 2 × 270 = 540/min par quai → 3 quais ; 1 400 ÷ 3 = 466,67/min par quai → 2 tapis Mk.3 ; seul le repère « conteneur industriel » s'affiche |
 | Importer (modale) | bouton désactivé pour un champ vide, `…/#usine` (« aucune pièce »), un lien sans `#usine`, des pièces inconnues ; actif pour un lien valide ; lien valide entouré d'espaces : « Lien valide : 1 pièce (Cadre modulaire lourd) » ; usine 1 choisie : bouton « Remplacer l'usine 1 » et avertissement, puis remplacement, 341,54 minerai de fer, toujours une seule usine |
 | Lien `#usine:ModularFrameHeavy*2;IronIngot=Alternate_PureIronIngot` | 341,54 minerai ; « Partager » redonne le même lien ; `#usine` remplace le lien dans l'historique (longueur 2) |

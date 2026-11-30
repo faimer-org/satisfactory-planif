@@ -6,13 +6,14 @@ Source : `<installation Satisfactory>/CommunityResources/Docs/en-US.json` et `fr
 
 | Clé | Contenu |
 |---|---|
-| `items` | classe → `{en, fr, fl (fluide), raw (ressource brute), ico (icône présente), sink (points), cat, st (taille de pile ; fluides en litres), ev (FICSMAS, optionnel), ws (recette standard de l'atelier d'équipement, optionnel)}` |
+| `items` | classe → `{en, fr, fl (fluide), raw (ressource brute), ico (icône présente), sink (points), cat, st (taille de pile ; fluides en litres), ev (FICSMAS, optionnel), mj (énergie en MJ des objets solides combustibles, optionnel), ws (recette standard de l'atelier d'équipement, optionnel)}` |
 | `recipes` | classe → `{en, fr, alt, mam (alternative du M.A.M., optionnel), m (machine), t (s/cycle), mw (MW moyens à 100 %), i, o}` ; `i`/`o` = `[[objet, quantité par cycle]]`, fluides en m³ |
 | `std` | objet → recette par défaut (absente pour les ressources brutes et pour les objets sans recette qui les produise en sortie principale) |
 | `opts` | objet → toutes les recettes qui le produisent, triées (standard d'abord) |
 | `machines` | classe de machine → nom français officiel |
 | `cats` | ordre des catégories du catalogue (se termine par « Autres », « FICSMAS (événement) ») |
 | `extractors` | classe d'extracteur → `{fr, mw, rate (/min à 100 % sur gisement normal ; fluides en m³), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur : {fr, mw}, extracteur de puits seulement)}` |
+| `drone` | port de drones (`Build_DroneStation_C`) : `{trip (MJ fixes par aller-retour, `mTripPowerCost`), perM (MJ par mètre entre les ports, `mTripPowerPerMeterCost`)}` |
 
 ## Règles de génération (`scripts/build_data.py`)
 
@@ -43,6 +44,8 @@ Avec les fichiers 1.2, le script reproduit `assets/data.json` à l'identique (v�
 | Wagon : 32 emplacements | Transport | wiki, non relue dans les fichiers du jeu |
 | Wagon fluide : 1 600 m³ | Transport | wiki, non relue dans les fichiers du jeu |
 | Drone : 9 piles par trajet | Transport | wiki, non relue dans les fichiers du jeu |
+| Carburants acceptés par le port de drones : batterie, carburant, turbocarburant, carburant de fusée et carburant ionisé conditionnés, barres d'uranium et de plutonium | Transport (`DRONE_FUELS`) | [wiki Drone](https://satisfactory.wiki.gg/wiki/Drone) ; leur énergie vient des fichiers du jeu |
+| Distance du coût par mètre : celle entre les deux ports (aller), pas l'aller-retour | Transport | déduite de relevés de joueurs (≈ 45 000 à 54 000 MJ pour 3 km, sous les 60 000 MJ qu'imposerait l'aller-retour) ; non confirmée par les fichiers du jeu |
 | Chargement / déchargement : 27 s chacun | Transport | fichiers du jeu, `mTimeToCompleteLoad/Unload` |
 | Pureté des gisements : impur × 0,5, normal × 1, pur × 2 | Mon usine (extraction) | wiki ([Resource Well Pressurizer](https://satisfactory.wiki.gg/wiki/Resource_Well_Pressurizer) : 30 / 60 / 120 m³/min par extracteur de puits) |
 | Nœuds satellites par puits : variable | Mon usine (azote) | wiki, même page : « chaque puits a un nombre différent de nœuds » ; d'où un seul pressuriseur compté |

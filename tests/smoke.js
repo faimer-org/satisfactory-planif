@@ -66,6 +66,13 @@ const TRAIN_CASES = [
     perQuai: "Chaque quai charge puis décharge 466,67/min : 2 tapis Mk.3 par quai" },
 ];
 
+// Drones: 1 drone = 9 × 100 ore ÷ 3 min = 300/min → 2 drones for 400/min. One round trip, 2 km between the ports:
+// 24 000 + 6 × 2 000 = 36 000 MJ → 6 batteries (6 000 MJ) or 5 packaged rocket fuel (7 200 MJ); per minute: 2 × 6 ÷ 3 = 4, 2 × 5 ÷ 3 = 3,33.
+const DRONE_CASES = [
+  { fuel: "Desc_Battery_C", li: "Batterie : 4/min" },
+  { fuel: "Desc_PackagedRocketFuel_C", li: "Carburant de fusée conditionné : 3,33/min" },
+];
+
 const num = (s) => parseFloat(s.replace(/\s/g, "").replace(",", "."));
 let failed = 0;
 const check = (ok, msg) => { if (!ok) failed++; console.log(`${ok ? "OK  " : "FAIL"} ${msg}`); };
@@ -186,6 +193,17 @@ function checkImages() {
         check(notes.length === 1 && /conteneur industriel/.test(notes[0]), `${t.name} · Repères : seule la note des quais attendue, obtenu ${JSON.stringify(notes)}`);
       }
       if (errors.length) check(false, `${t.name} · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+
+    for (const t of DRONE_CASES) {
+      const c = "Desc_OreIron_C", T = { src: "free", lines: [{ c, rate: 400 }], via: { [c]: "drone" }, droneRT: 180, dist: 2, fuel: t.fuel };
+      const { page, errors } = await open(browser, { "sp-transport": T, "sp-view": "transport" }, "#transport");
+      await page.waitForSelector('.vcell[data-via="drone"] b', { timeout: 10000 });
+      const txt = await page.$eval('.vcell[data-via="drone"] b', (e) => e.textContent.trim());
+      const li = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+      check(txt === "2 drones" && li.includes(t.li), `Drones (${t.fuel}) : attendu « 2 drones » et « ${t.li} », obtenu « ${txt} » ${JSON.stringify(li)}`);
+      if (errors.length) check(false, `Drones (${t.fuel}) · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }
 

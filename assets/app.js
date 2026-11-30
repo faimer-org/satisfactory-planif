@@ -966,13 +966,14 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "ucat") { uF.cat = e.target.value; refreshUList(); return; }
   if (e.target.id === "ualt") { uF.alt = e.target.checked; refreshUList(); return; }
   if (e.target.id === "uev") { uF.ev = e.target.checked; refreshUList(); return; }
+  if (e.target.id === "tfuel") { T.fuel = e.target.value; saveT(); render(); return; }
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "q") { renderCatalogue(); return; }
   if (e.target.id === "uq") { uF.q = e.target.value; refreshUList(); return; }
   if (e.target.id === "ipq") { document.getElementById("iplist").innerHTML = pickerList(e.target.value); return; }
   if (e.target.dataset.time) { onTimeInput(e.target); return; }
-  if (e.target.dataset.trate != null || e.target.id === "tbatt") { onTransportNum(e.target); return; }
+  if (e.target.dataset.trate != null || e.target.id === "tdist") { onTransportNum(e.target); return; }
   if (e.target.id === "tmaxw") {
     const el = e.target; sanitizeField(el, el.value.replace(/\D/g, "").slice(0, 2));
     let v = parseInt(el.value, 10);
@@ -1434,8 +1435,15 @@ window.addEventListener("resize", () => closePicker(false));
 const BELT = [60, 120, 270, 480, 780, 1200], PIPE = 600;
 const WAGON_SLOTS = 32, DRONE_SLOTS = 9, LOCO_PER = 8;
 const DOCK = 27;                                            // seconds to load or unload a wagon (game files)
-let T = Object.assign({ src: "free", lines: [], via: {}, mixed: false, stops: true, maxW: 8, split: true, trainRT: 240, belt: 6, droneRT: 180, batt: 4 }, store.get("sp-transport", {}));
+/* Fuels a drone port accepts (wiki); their energy and the trip cost come from the game files (data.json). */
+const DRONE_FUELS = ["Desc_Battery_C", "Desc_Fuel_C", "Desc_TurboFuel_C", "Desc_PackagedRocketFuel_C", "Desc_PackagedIonizedFuel_C", "Desc_NuclearFuelRod_C", "Desc_PlutoniumFuelRod_C"];
+let T = Object.assign({ src: "free", lines: [], via: {}, mixed: false, stops: true, maxW: 8, split: true, trainRT: 240, belt: 6, droneRT: 180, fuel: "Desc_Battery_C", dist: 1 }, store.get("sp-transport", {}));
+if (!DRONE_FUELS.includes(T.fuel)) T.fuel = DRONE_FUELS[0];
+if (!(T.dist >= 0 && T.dist <= 100)) T.dist = 1;
+delete T.batt;                                              // old setting: batteries per round trip, typed by hand
 const saveT = () => store.set("sp-transport", T);
+const tripMJ = () => D.drone.trip + D.drone.perM * T.dist * 1000;   // energy of one round trip, distance between the ports in km
+const fuelTrip = () => tripMJ() / D.items[T.fuel].mj;              // fuel items per round trip, fractions included
 const stackOf = (c) => (D.items[c].fl ? D.items[c].st / 1000 : D.items[c].st);
 const trainSec = () => T.trainRT + (T.stops ? 2 * DOCK : 0);   // effective round trip, in seconds
 const mmss = (sec) => `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, "0")} s`;
@@ -1474,7 +1482,7 @@ function droneCalc(c, rate) {
   if (D.items[c].fl) return null;
   const cap = DRONE_SLOTS * stackOf(c), rt = T.droneRT / 60, per = cap / rt;
   const drones = Math.max(1, Math.ceil(rate / per - 1e-9));
-  return { cap, per, drones, batt: drones * T.batt / rt, fill: rate / (drones * per) };
+  return { cap, per, drones, fuel: drones * fuelTrip() / rt, fill: rate / (drones * per) };
 }
 function beltCalc(c, rate) {
   const fl = D.items[c].fl, list = fl ? [PIPE / 2, PIPE] : BELT, names = fl ? ["Mk.1", "Mk.2"] : ["Mk.1", "Mk.2", "Mk.3", "Mk.4", "Mk.5", "Mk.6"];
@@ -1495,11 +1503,11 @@ function viaTxt(c, rate) {
 function logistics(lines) {                // totals for the chosen transport of each line
   curTrainLines = lines.filter((l) => l.rate > 0);
   const belts = {}, trainLines = [];
-  let drones = 0, batt = 0, ports = 0;
+  let drones = 0, fuel = 0, ports = 0;
   for (const { c, rate } of curTrainLines) {
     const v = viaOf(c);
     if (v === "train") trainLines.push({ c, rate });
-    else if (v === "drone") { const d = droneCalc(c, rate); drones += d.drones; batt += d.batt; ports += d.drones + 1; }
+    else if (v === "drone") { const d = droneCalc(c, rate); drones += d.drones; fuel += d.fuel; ports += d.drones + 1; }
     else { const b = beltCalc(c, rate); const k = beltTxt({ ...b, n: 1 }).replace(/^1 /, ""); belts[k] = (belts[k] || 0) + b.n; }
   }
   const mixed = T.mixed && trainLines.length > 1;
@@ -1512,7 +1520,7 @@ function logistics(lines) {                // totals for the chosen transport of
   for (const k in belts) parts.push(`${belts[k]} ${k}`);
   if (nTrains) parts.push(`${nTrains} train${nTrains > 1 ? "s" : ""}${mixed ? " mixte" + (nTrains > 1 ? "s" : "") : ""} (${trainW} wagon${trainW > 1 ? "s" : ""})`);
   if (drones) parts.push(`${drones} drone${drones > 1 ? "s" : ""}`);
-  return { belts, groups, mixed, nTrains, trainW, locos, stations, platforms, drones, ports, batt, mw, summary: parts.join(", ") };
+  return { belts, groups, mixed, nTrains, trainW, locos, stations, platforms, drones, ports, fuel, mw, summary: parts.join(", ") };
 }
 function factoryRaw() {
   const prev = choice; choice = choiceF; lvlMemo = {}; needMemo = {};
@@ -1556,12 +1564,17 @@ function renderTransport() {
       </div>
       <div class="tgroup"><h3 class="uh">Drones</h3>${timeField("droneRT", "Aller-retour")}
         <p class="note tsub">Aller-retour complet, décollage et atterrissage compris (environ 51 s chacun) : utilisez le temps affiché par l'héliport.</p>
-        <div class="tfield"><span class="tlabel">Batteries par aller-retour</span><input type="text" inputmode="decimal" autocomplete="off" id="tbatt" value="${fmtIn(T.batt)}" aria-label="Batteries par aller-retour"></div>
+        <div class="tfield"><span class="tlabel">Distance entre héliports</span><span class="time"><input type="text" inputmode="decimal" autocomplete="off" id="tdist" value="${fmtIn(T.dist)}" aria-label="Distance entre les héliports, en kilomètres"><span>km</span></span></div>
+        <div class="tfield"><span class="tlabel">Carburant</span><select class="rsel tfuel" id="tfuel" aria-label="Carburant des drones">${DRONE_FUELS.map((c) => `<option value="${c}"${c === T.fuel ? " selected" : ""}>${esc(name(c))}</option>`).join("")}</select></div>
+        <p class="note tsub" id="tfuelnote">${fuelNote()}</p>
       </div></div>
-      <p class="note">Mesurez les allers-retours en jeu. Le port de drones affiche le carburant consommé par aller-retour (4 batteries minimum, plus selon la distance).</p>
+      <p class="note">Mesurez les allers-retours en jeu.</p>
     </section></div>`;
   return h + `<div id="tres">${transportResults(lines)}</div>`;
 }
+/* Fuel of one round trip: fixed part + part per metre between the ports (game files). */
+const fuelNote = () => `Par aller-retour : ${fmt(D.drone.trip)} MJ + ${fmt(D.drone.perM)} MJ par mètre entre les héliports = ${fmt(tripMJ())} MJ, soit <b class="num">${fmt(fuelTrip())}</b> × ${esc(name(T.fuel))} (${fmt(D.items[T.fuel].mj)} MJ chacun). Distance à vol d'oiseau : le relief peut allonger le trajet.`;
+const fuelMin = (n) => `${esc(name(T.fuel))} : <span class="num">${fmt(n)}/min</span>`;
 const plural = (n, one, many) => `${fmt(n)} ${n > 1 ? many || one + "s" : one}`;
 const tierRate = (b) => (b.fl ? (b.tier === "Mk.1" ? PIPE / 2 : PIPE) : BELT[+b.tier.slice(3) - 1]);
 /* "Comparaison": one row per resource, one button per transport; the calculation is in the tooltip. */
@@ -1575,8 +1588,8 @@ function compareRow(c, rate) {
   return `<tr><td class="res"><div class="it">${icon(c, "sm")}<div><button class="link" data-pick="${c}">${esc(name(c))}</button><small class="num">${fmt(rate)}${u}/min</small></div></div></td>` +
     cell("belt", b.fl ? "Tuyaux" : "Tapis", `<b>${beltTxt(b)}</b><small>${fmt(tierRate(b))}${u}/min chacun</small>`) +
     cell("train", "Train", `<b>${t.trains > 1 ? `${t.trains} trains × ${plural(t.k, "wagon")}` : plural(t.k, "wagon")}${t.mixed ? ` <span class="mix">(train mixte)</span>` : ""}</b><small>Rempli à ${fmt(t.fill * 100)} %<span class="info" aria-hidden="true">ⓘ</span></small>${t.byFeed ? `<small class="warn">Limité par les quais</small>` : ""}`, trainTip) +
-    (d ? cell("drone", "Drones", `<b>${plural(d.drones, "drone")}</b><small>${fmt(d.batt)} batt./min<span class="info" aria-hidden="true">ⓘ</span></small>`,
-        `1 drone : ${fmt(d.cap)} par voyage ÷ ${mmss(T.droneRT)} = ${fmt(d.per)}/min\nRempli à ${fmt(d.fill * 100)} %\n${fmt(d.batt)} batteries/min`)
+    (d ? cell("drone", "Drones", `<b>${plural(d.drones, "drone")}</b><small>${fmt(d.fuel)}/min de carburant<span class="info" aria-hidden="true">ⓘ</span></small>`,
+        `1 drone : ${fmt(d.cap)} par voyage ÷ ${mmss(T.droneRT)} = ${fmt(d.per)}/min\nRempli à ${fmt(d.fill * 100)} %\n${name(T.fuel)} : ${fmt(fuelTrip())} par aller-retour × ${plural(d.drones, "drone")} ÷ ${mmss(T.droneRT)} = ${fmt(d.fuel)}/min`)
        : `<td data-l="Drones"><span class="vnone" data-tip="Les drones ne transportent pas de fluide sans le conditionner.">Impossible : fluide</span></td>`) + `</tr>`;
 }
 /* "À construire": what to build for the chosen transport of each resource, with numbered notes. */
@@ -1618,8 +1631,8 @@ function transportResults(lines) {
         : head(c, "Train") + `<div class="brate num">${fmt(rateOf(c))}${u}/min</div>`}<ul>${ul.map((x) => `<li>${x}</li>`).join("")}</ul>${warn}<p class="bcalc">${calc.join("<br>")}</p></div>`);
     } else if (v === "drone") {
       const d = droneCalc(c, rate);
-      blocks.push(`<div class="bgrp">${head(c, "Drones")}<div class="brate num">${fmt(rate)}/min</div><ul><li>${plural(d.drones, "drone")}</li><li>${plural(d.drones, "héliport")} de départ + 1 d'arrivée${fn("port")}</li><li>${fmt(d.batt)} batteries/min</li></ul>
-        <p class="bcalc">1 drone = ${fmt(d.per)}/min (${fmt(d.cap)} par voyage ÷ ${mmss(T.droneRT)}), rempli à ${fmt(d.fill * 100)} %</p></div>`);
+      blocks.push(`<div class="bgrp">${head(c, "Drones")}<div class="brate num">${fmt(rate)}/min</div><ul><li>${plural(d.drones, "drone")}</li><li>${plural(d.drones, "héliport")} de départ + 1 d'arrivée${fn("port")}</li><li>${fuelMin(d.fuel)}</li></ul>
+        <p class="bcalc">1 drone = ${fmt(d.per)}/min (${fmt(d.cap)} par voyage ÷ ${mmss(T.droneRT)}), rempli à ${fmt(d.fill * 100)} %<br>${fmt(fuelTrip())} × ${esc(name(T.fuel))} par aller-retour et par drone</p></div>`);
     } else {
       const b = beltCalc(c, rate);
       blocks.push(`<div class="bgrp">${head(c, b.fl ? "Tuyaux" : "Tapis")}<div class="brate num">${fmt(rate)}${u}/min</div><ul><li>${beltTxt(b)}</li></ul>
@@ -1632,7 +1645,7 @@ function transportResults(lines) {
     tot.push(card(fmt(L.stations), "gares", `${plural(L.platforms, "quai")}${fn("quai")} au total`));
   }
   for (const k in L.belts) tot.push(card(fmt(L.belts[k]), L.belts[k] > 1 ? k.replace(/^tuyau /, "tuyaux ") : k));
-  if (L.drones) tot.push(card(fmt(L.drones), L.drones > 1 ? "drones" : "drone", `${plural(L.ports, "héliport")}${fn("port")} · ${fmt(L.batt)} batteries/min`));
+  if (L.drones) tot.push(card(fmt(L.drones), L.drones > 1 ? "drones" : "drone", `${plural(L.ports, "héliport")}${fn("port")} · ${fuelMin(L.fuel)}`));
   if (L.mw) tot.push(card(fmt(L.mw), "MW", `Gares, quais, héliports${L.locos ? `, + jusqu'à ${fmt(L.locos * 110)} MW de locomotives` : ""}`));
   return `<div class="card"><section><h3 class="uh">Comparaison</h3><p class="note" style="margin:0 0 10px">Choisissez le transport de chaque ressource ; le choix est repris dans Mon usine. Survolez une case pour le détail du calcul.</p>
     <div class="tbl"><table class="tcmp"><thead><tr><th>Ressource</th><th>Tapis / tuyaux</th><th>Train</th><th>Drones</th></tr></thead><tbody>${lines.map((l) => compareRow(l.c, l.rate)).join("")}</tbody></table></div></section>
@@ -1669,7 +1682,10 @@ function onTransportNum(el) {
   let v = parseNum(el.value);
   el.classList.toggle("bad", v === null && el.value.trim() !== "");
   if (v === null) return;
-  if (el.id === "tbatt") { if (v > 1000) { v = 1000; el.value = fmtIn(v); } T.batt = v; }
+  if (el.id === "tdist") {
+    if (v > 100) { v = 100; el.value = fmtIn(v); }
+    T.dist = v; const n = document.getElementById("tfuelnote"); if (n) n.innerHTML = fuelNote();
+  }
   else { if (v > MAX_RATE) { v = MAX_RATE; el.value = fmtIn(v); } T.lines[+el.dataset.trate].rate = v; }
   saveT(); updateTransport();
 }
@@ -1681,7 +1697,7 @@ document.addEventListener("focusout", (e) => {   // restore valid values when le
     if (e.relatedTarget === mEl || e.relatedTarget === sEl) return;
     if (mEl) { mEl.value = Math.floor(sec / 60); mEl.classList.remove("bad"); }
     if (sEl) { sEl.value = String(sec % 60).padStart(2, "0"); sEl.classList.remove("bad"); }
-  } else if (el.id === "tbatt") { el.value = fmtIn(T.batt); el.classList.remove("bad"); }
+  } else if (el.id === "tdist") { el.value = fmtIn(T.dist); el.classList.remove("bad"); }
   else if (el.id === "tmaxw") { el.value = T.maxW; el.classList.remove("bad"); }
   else if (el.dataset && el.dataset.trate != null) {
     const l = T.lines[+el.dataset.trate];

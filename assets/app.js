@@ -1492,7 +1492,8 @@ function droneCalc(c, rate) {
   if (D.items[c].fl) return null;
   const cap = DRONE_SLOTS * stackOf(c), rt = T.droneRT / 60, per = cap / rt;
   const drones = Math.max(1, Math.ceil(rate / per - 1e-9));
-  return { cap, per, drones, fuel: drones * fuelTrip() / rt, fill: rate / (drones * per) };
+  // a port holds one drone but receives any number: 1 port per drone, plus the arrival port when there is a single drone
+  return { cap, per, drones, ports: Math.max(drones, 2), fuel: drones * fuelTrip() / rt, fill: rate / (drones * per) };
 }
 function beltCalc(c, rate) {
   const fl = D.items[c].fl, list = fl ? [PIPE / 2, PIPE] : BELT, names = fl ? ["Mk.1", "Mk.2"] : ["Mk.1", "Mk.2", "Mk.3", "Mk.4", "Mk.5", "Mk.6"];
@@ -1517,7 +1518,7 @@ function logistics(lines) {                // totals for the chosen transport of
   for (const { c, rate } of curTrainLines) {
     const v = viaOf(c);
     if (v === "train") trainLines.push({ c, rate });
-    else if (v === "drone") { const d = droneCalc(c, rate); drones += d.drones; fuel += d.fuel; ports += d.drones + 1; }
+    else if (v === "drone") { const d = droneCalc(c, rate); drones += d.drones; fuel += d.fuel; ports += d.ports; }
     else { const b = beltCalc(c, rate); const k = beltTxt({ ...b, n: 1 }).replace(/^1 /, ""); belts[k] = (belts[k] || 0) + b.n; }
   }
   const mixed = T.mixed && trainLines.length > 1;
@@ -1615,7 +1616,7 @@ function transportResults(lines) {
       ? `Au-delà de ${T.maxW} wagons, la charge est répartie sur plusieurs trains identiques qui partagent les mêmes gares et les mêmes quais : ils s'y succèdent.`
       : `Au-delà de ${T.maxW} wagons, une locomotive est ajoutée par tranche de ${T.maxW} wagons.`),
     quai: L.groups.length > 0 && `Un conteneur industriel par quai, de chaque côté, pour absorber les ${DOCK} s de transfert.`,
-    port: L.drones > 0 && "Un héliport ne loge qu'un drone : il faut un héliport de départ par drone. L'héliport d'arrivée reçoit les livraisons et n'a pas besoin de drone.",
+    port: L.drones > 0 && "Un héliport possède un seul drone, qui fait l'aller-retour vers un héliport de l'autre côté, mais il reçoit sans limite les drones des autres héliports. Un drone basé à l'arrivée rapporte la ressource à son retour : à partir de 2 drones, un héliport par drone suffit, répartis des deux côtés. Le carburant peut être déposé dans un autre héliport que celui d'origine du drone, à l'un des deux bouts de son trajet.",
   };
   const keys = Object.keys(notes).filter((k) => notes[k]), fn = (k) => (keys.includes(k) ? `<sup class="fn">${keys.indexOf(k) + 1}</sup>` : "");
   const head = (c, mode) => `<div class="bhead">${icon(c, "sm")}<button class="link" data-pick="${c}">${esc(name(c))}</button><span class="bmode">${mode}</span></div>`;
@@ -1643,7 +1644,7 @@ function transportResults(lines) {
         : head(c, "Train") + `<div class="brate num">${fmt(rateOf(c))}${u}/min</div>`}<ul>${ul.map((x) => `<li>${x}</li>`).join("")}</ul>${warn}<p class="bcalc">${calc.join("<br>")}</p></div>`);
     } else if (v === "drone") {
       const d = droneCalc(c, rate);
-      blocks.push(`<div class="bgrp">${head(c, "Drones")}<div class="brate num">${fmt(rate)}/min</div><ul><li>${plural(d.drones, "drone")}</li><li>${d.drones > 1 ? `${fmt(d.drones)} héliports de départ, 1 drone dans chacun` : "1 héliport de départ, qui loge le drone"}</li><li>1 héliport d'arrivée, sans drone${fn("port")}</li><li>${fuelMin(d.fuel)}</li></ul>
+      blocks.push(`<div class="bgrp">${head(c, "Drones")}<div class="brate num">${fmt(rate)}/min</div><ul><li>${plural(d.drones, "drone")}</li><li>${d.drones > 1 ? `${fmt(d.ports)} héliports, 1 drone dans chacun, au départ et à l'arrivée (au moins 1 de chaque côté)` : "2 héliports : celui de départ possède le drone, celui d'arrivée n'en a pas besoin"}${fn("port")}</li><li>${fuelMin(d.fuel)}</li></ul>
         <p class="bcalc">1 drone = ${fmt(d.per)}/min (${fmt(d.cap)} par voyage ÷ ${mmss(T.droneRT)}), rempli à ${fmt(d.fill * 100)} %<br>${fmt(fuelTrip())} × ${esc(name(T.fuel))} par aller-retour et par drone</p></div>`);
     } else {
       const b = beltCalc(c, rate);
@@ -1657,7 +1658,10 @@ function transportResults(lines) {
     tot.push(card(fmt(L.stations), "gares", `${plural(L.platforms, "quai")}${fn("quai")} au total`));
   }
   for (const k in L.belts) tot.push(card(fmt(L.belts[k]), L.belts[k] > 1 ? k.replace(/^tuyau /, "tuyaux ") : k));
-  if (L.drones) tot.push(card(fmt(L.drones), L.drones > 1 ? "drones" : "drone", `${plural(L.ports, "héliport")}${fn("port")} : ${fmt(L.drones)} de départ, ${fmt(L.ports - L.drones)} d'arrivée · ${fuelMin(L.fuel)}`));
+  if (L.drones) {
+    tot.push(card(fmt(L.drones), L.drones > 1 ? "drones" : "drone", fuelMin(L.fuel)));
+    tot.push(card(fmt(L.ports), "héliports", (L.ports > L.drones ? `${fmt(L.drones)} avec un drone, ${fmt(L.ports - L.drones)} sans` : "1 drone dans chacun") + fn("port")));
+  }
   if (L.mw) tot.push(card(fmt(L.mw), "MW", `Gares, quais, héliports${L.locos ? `, + jusqu'à ${fmt(L.locos * 110)} MW de locomotives` : ""}`));
   return `<div class="card"><section><h3 class="uh">Comparaison</h3><p class="note" style="margin:0 0 10px">Choisissez le transport de chaque ressource ; le choix est repris dans Mon usine. Survolez une case pour le détail du calcul.</p>
     <div class="tbl"><table class="tcmp"><thead><tr><th>Ressource</th><th>Tapis / tuyaux</th><th>Train</th><th>Drones</th></tr></thead><tbody>${lines.map((l) => compareRow(l.c, l.rate)).join("")}</tbody></table></div></section>

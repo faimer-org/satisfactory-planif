@@ -39,7 +39,7 @@
 - Débit par quai = débit de la ressource ÷ ses quais (les trains identiques se partagent les mêmes quais) ; tapis par quai = ce débit ÷ un tapis du niveau choisi, arrondi au-dessus (2 au plus par construction).
 - Drones : 9 piles par trajet ; fluides impossibles.
 - Carburant des drones : énergie d'un aller-retour = 24 000 MJ + 6 MJ × distance entre les héliports en mètres (fichiers du jeu) ; carburant par aller-retour = cette énergie ÷ énergie du carburant choisi (batterie 6 000 MJ, etc.), fractions comprises (le port garde le reste) ; carburant/min = drones × carburant par aller-retour ÷ durée saisie. La durée ne sert qu'au nombre de drones et au débit, la distance qu'au carburant. Distance nulle refusée : 0 km compte pour 1 km (valeur par défaut), et le champ l'affiche en le quittant. Carburant choisi dans la même liste déroulante que les recettes (`#rmenu`), avec icône, énergie et quantité par aller-retour.
-- Héliports : 1 par drone au départ + 1 d'arrivée par ressource.
+- Héliports : 1 par drone au départ (un héliport loge un seul drone) + 1 d'arrivée par ressource, sans drone. « À construire » et le total le disent explicitement, pour qu'on ne compte pas un drone dans l'héliport d'arrivée.
 - Affichage : « Comparaison » (une case par transport, détail du calcul en infobulle), puis « À construire » (un bloc par ressource ou par train mixte, avec la ligne de calcul visible pour le tactile), un total en cartes (trains, gares et quais, tapis, drones, MW) et des « Repères » numérotés, affichés seulement quand l'élément concerné est présent (train mixte, plusieurs trains ou locomotives, quais, héliports).
 - Tapis : niveaux 60 / 120 / 270 / 480 / 780 / 1 200 ; tuyaux 300 / 600 m³/min.
 

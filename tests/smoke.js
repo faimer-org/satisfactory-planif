@@ -204,6 +204,10 @@ function checkImages() {
       const li = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
       check(txt === "2 drones" && li.includes(t.li), `Drones (${t.fuel}) : attendu « 2 drones » et « ${t.li} », obtenu « ${txt} » ${JSON.stringify(li)}`);
       if (t.fuel === "Desc_Battery_C") {
+        // ports: one per drone at departure (a port holds one drone), the arrival port has none
+        const tot = await page.$eval(".btotal", (e) => e.textContent.replace(/\s+/g, " "));
+        check(li.includes("2 héliports de départ, 1 drone dans chacun") && li.includes("1 héliport d'arrivée, sans drone1") && tot.includes("3 héliports1 : 2 de départ, 1 d'arrivée"),
+          `Drones · héliports : attendu départ (1 drone chacun) et arrivée sans drone, obtenu ${JSON.stringify(li)} · ${tot}`);
         // fuel listbox: 7 fuels with their icon; keyboard down + Enter picks the next one (Carburant conditionné, 750 MJ:
         // 36 000 ÷ 750 = 48 per round trip, 2 × 48 ÷ 3 = 32/min)
         await page.click("#tfuel");

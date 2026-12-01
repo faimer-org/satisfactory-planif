@@ -360,7 +360,7 @@ tr.xrow > td { box-shadow: inset 0 6px 8px -6px rgba(0, 0, 0, .18); }
 .time { display: inline-flex; align-items: center; gap: 6px; }
 .time input, #tdist { width: 64px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--mono); text-align: right; box-shadow: var(--sh-in); }
 #tdist { width: 72px; }
-select.tfuel { width: auto; max-width: 100%; }
+.rpick.tfuel { width: auto; max-width: 100%; }
 #tmaxw { width: 64px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--mono); text-align: right; box-shadow: var(--sh-in); }
 .goal.tline { grid-template-columns: auto minmax(0, 1fr) auto auto !important; }
 table.tcmp td { vertical-align: top; }

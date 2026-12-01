@@ -203,6 +203,26 @@ function checkImages() {
       const txt = await page.$eval('.vcell[data-via="drone"] b', (e) => e.textContent.trim());
       const li = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
       check(txt === "2 drones" && li.includes(t.li), `Drones (${t.fuel}) : attendu « 2 drones » et « ${t.li} », obtenu « ${txt} » ${JSON.stringify(li)}`);
+      if (t.fuel === "Desc_Battery_C") {
+        // fuel listbox: 7 fuels with their icon; keyboard down + Enter picks the next one (Carburant conditionné, 750 MJ:
+        // 36 000 ÷ 750 = 48 per round trip, 2 × 48 ÷ 3 = 32/min)
+        await page.click("#tfuel");
+        const opts = await page.$$eval("#rmenu .ropt", (els) => els.map((e) => !!e.querySelector("img.ico") + ":" + e.querySelector(".ro-nm").textContent));
+        check(opts.length === 7 && opts.every((o) => o.startsWith("true:")) && opts[0] === "true:Batterie",
+          `Drones · liste des carburants : attendu 7 options avec icône, obtenu ${JSON.stringify(opts)}`);
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        const li2 = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+        const lbl = await page.$eval("#tfuel", (b) => b.getAttribute("aria-label") + (document.activeElement === b ? " (focus)" : ""));
+        check(li2.includes("Carburant conditionné : 32/min") && lbl === "Carburant des drones : Carburant conditionné (focus)",
+          `Drones · choix au clavier : attendu « Carburant conditionné : 32/min », obtenu ${JSON.stringify(li2)} · ${lbl}`);
+        // 0 km is not accepted: it counts as 1 km (30 000 MJ = 40 packaged fuel, 2 × 40 ÷ 3 = 26,67/min), shown when the field is left
+        await page.fill("#tdist", "0");
+        await page.click("h2");
+        const li3 = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+        const dist = await page.$eval("#tdist", (i) => i.value);
+        check(li3.includes("Carburant conditionné : 26,67/min") && dist === "1", `Drones · 0 km : attendu 1 km et « Carburant conditionné : 26,67/min », obtenu « ${dist} » ${JSON.stringify(li3)}`);
+      }
       if (errors.length) check(false, `Drones (${t.fuel}) · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }

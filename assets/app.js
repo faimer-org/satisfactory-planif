@@ -380,16 +380,21 @@ function optionHtml(c, r, cur, idx, curTag = true) {
   const tag = L.tag === "std" ? '<span class="tag std">Standard</span>' : L.tag === "alt" ? '<span class="tag alt">Alt.</span>' : "";
   return `<div class="ropt" role="option" id="ro-${idx}" data-val="${r}" aria-selected="${r === cur}" tabindex="-1"><div class="ro-name">${tag}<span class="ro-nm">${esc(L.name)}</span>${r ? speedTag(c, r) : ""}${r === cur && curTag ? '<span class="ro-cur">Utilisée</span>' : ""}</div>${body}</div>`;
 }
-/* custom listbox for recipes */
+/* custom listbox for recipes, also used for the drone fuel (button with data-fpick) */
 const rmenu = document.createElement("div");
 rmenu.id = "rmenu"; rmenu.setAttribute("role", "listbox"); rmenu.hidden = true;
 document.body.appendChild(rmenu);
 let rmBtn = null;
 function openMenu(btn) {
   hideTip();
-  const c = btn.dataset.rpick, cur = recipeOf(c) || "";
-  rmenu.innerHTML = recipeValues(c).map((r, i) => optionHtml(c, r, cur, i)).join("");
-  rmenu.setAttribute("aria-label", "Recettes pour " + name(c));
+  if (btn.dataset.fpick != null) {
+    rmenu.innerHTML = DRONE_FUELS.map((c, i) => fuelOptHtml(c, i)).join("");
+    rmenu.setAttribute("aria-label", "Carburant des drones");
+  } else {
+    const c = btn.dataset.rpick, cur = recipeOf(c) || "";
+    rmenu.innerHTML = recipeValues(c).map((r, i) => optionHtml(c, r, cur, i)).join("");
+    rmenu.setAttribute("aria-label", "Recettes pour " + name(c));
+  }
   rmenu.hidden = false; rmBtn = btn; btn.setAttribute("aria-expanded", "true");
   rmenu.style.maxHeight = ""; rmenu.scrollTop = 0;
   placeMenu();
@@ -399,7 +404,7 @@ function openMenu(btn) {
 function placeMenu() {
   const btn = rmBtn;
   const b = btn.getBoundingClientRect();
-  const w = Math.min(Math.max(b.width, 440), innerWidth - 16);
+  const w = Math.min(Math.max(b.width, btn.dataset.fpick != null ? 320 : 440), innerWidth - 16);
   rmenu.style.width = w + "px";
   const below = innerHeight - b.bottom - 12, above = b.top - 12;
   const h = Math.min(rmenu.scrollHeight, Math.max(below, above), innerHeight * 0.7);
@@ -425,9 +430,15 @@ function chooseRecipe(c, val, btnId) {
   render();
   const again = document.getElementById(btnId); if (again) again.focus();
 }
+function chooseOpt(val) {
+  if (!rmBtn) return;
+  if (rmBtn.dataset.fpick == null) { chooseRecipe(rmBtn.dataset.rpick, val, rmBtn.id); return; }
+  T.fuel = val; saveT(); closeMenu(false); render();
+  const again = document.getElementById("tfuel"); if (again) again.focus();
+}
 rmenu.addEventListener("click", (e) => {
   const o = e.target.closest(".ropt");
-  if (o && rmBtn) chooseRecipe(rmBtn.dataset.rpick, o.dataset.val, rmBtn.id);
+  if (o) chooseOpt(o.dataset.val);
 });
 rmenu.addEventListener("keydown", (e) => {
   const opts = [...rmenu.querySelectorAll(".ropt")];
@@ -437,16 +448,16 @@ rmenu.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowUp") { e.preventDefault(); go(i - 1); }
   else if (e.key === "Home") { e.preventDefault(); go(0); }
   else if (e.key === "End") { e.preventDefault(); go(opts.length - 1); }
-  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (opts[i] && rmBtn) chooseRecipe(rmBtn.dataset.rpick, opts[i].dataset.val, rmBtn.id); }
+  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (opts[i]) chooseOpt(opts[i].dataset.val); }
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
   else if (e.key === "Tab") closeMenu(true);
 });
 document.addEventListener("keydown", (e) => {
-  const b = e.target.closest && e.target.closest("[data-rpick]");
+  const b = e.target.closest && e.target.closest("[data-rpick], [data-fpick]");
   if (b && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openMenu(b); }
 });
 document.addEventListener("pointerdown", (e) => {
-  if (!rmenu.hidden && !rmenu.contains(e.target) && !(e.target.closest && e.target.closest("[data-rpick]") === rmBtn)) closeMenu(false);
+  if (!rmenu.hidden && !rmenu.contains(e.target) && !(e.target.closest && e.target.closest("[data-rpick], [data-fpick]") === rmBtn)) closeMenu(false);
 }, true);
 document.addEventListener("scroll", (e) => {
   if (rmenu.hidden || rmenu.contains(e.target) || !rmBtn) return;
@@ -885,7 +896,7 @@ document.addEventListener("click", (e) => {
   }
   const p = e.target.closest("[data-pick]");
   if (p && !e.target.closest("select")) { select(p.dataset.pick); window.scrollTo({ top: document.getElementById("sheet").offsetTop - 12, behavior: "smooth" }); return; }
-  const rp = e.target.closest("[data-rpick]");
+  const rp = e.target.closest("[data-rpick], [data-fpick]");
   if (rp) { rmBtn === rp && !rmenu.hidden ? closeMenu(true) : openMenu(rp); return; }
   const xp0 = e.target.closest("[data-xpick]");
   if (xp0) { xBtn === xp0 && !xmenu.hidden ? closeXmenu(true) : openXmenu(xp0); return; }
@@ -966,7 +977,6 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "ucat") { uF.cat = e.target.value; refreshUList(); return; }
   if (e.target.id === "ualt") { uF.alt = e.target.checked; refreshUList(); return; }
   if (e.target.id === "uev") { uF.ev = e.target.checked; refreshUList(); return; }
-  if (e.target.id === "tfuel") { T.fuel = e.target.value; saveT(); render(); return; }
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "q") { renderCatalogue(); return; }
@@ -1439,7 +1449,7 @@ const DOCK = 27;                                            // seconds to load o
 const DRONE_FUELS = ["Desc_Battery_C", "Desc_Fuel_C", "Desc_TurboFuel_C", "Desc_PackagedRocketFuel_C", "Desc_PackagedIonizedFuel_C", "Desc_NuclearFuelRod_C", "Desc_PlutoniumFuelRod_C"];
 let T = Object.assign({ src: "free", lines: [], via: {}, mixed: false, stops: true, maxW: 8, split: true, trainRT: 240, belt: 6, droneRT: 180, fuel: "Desc_Battery_C", dist: 1 }, store.get("sp-transport", {}));
 if (!DRONE_FUELS.includes(T.fuel)) T.fuel = DRONE_FUELS[0];
-if (!(T.dist >= 0 && T.dist <= 100)) T.dist = 1;
+if (!(T.dist > 0 && T.dist <= 100)) T.dist = 1;                 // 0 km is not a trip: 1 km by default
 delete T.batt;                                              // old setting: batteries per round trip, typed by hand
 const saveT = () => store.set("sp-transport", T);
 const tripMJ = () => D.drone.trip + D.drone.perM * T.dist * 1000;   // energy of one round trip, distance between the ports in km
@@ -1565,7 +1575,7 @@ function renderTransport() {
       <div class="tgroup"><h3 class="uh">Drones</h3>${timeField("droneRT", "Aller-retour")}
         <p class="note tsub">Aller-retour complet, décollage et atterrissage compris (environ 51 s chacun) : utilisez le temps affiché par l'héliport.</p>
         <div class="tfield"><span class="tlabel">Distance entre héliports</span><span class="time"><input type="text" inputmode="decimal" autocomplete="off" id="tdist" value="${fmtIn(T.dist)}" aria-label="Distance entre les héliports, en kilomètres"><span>km</span></span></div>
-        <div class="tfield"><span class="tlabel">Carburant</span><select class="rsel tfuel" id="tfuel" aria-label="Carburant des drones">${DRONE_FUELS.map((c) => `<option value="${c}"${c === T.fuel ? " selected" : ""}>${esc(name(c))}</option>`).join("")}</select></div>
+        <div class="tfield"><span class="tlabel">Carburant</span><button type="button" class="rpick tfuel" id="tfuel" data-fpick="" aria-haspopup="listbox" aria-expanded="false" aria-label="Carburant des drones : ${esc(name(T.fuel))}">${icon(T.fuel, "sm")}<span class="rp-txt">${esc(name(T.fuel))}</span><span class="rp-chev" aria-hidden="true">▾</span></button></div>
         <p class="note tsub" id="tfuelnote">${fuelNote()}</p>
       </div></div>
       <p class="note">Mesurez les allers-retours en jeu.</p>
@@ -1574,6 +1584,8 @@ function renderTransport() {
 }
 /* Fuel of one round trip: fixed part + part per metre between the ports (game files). */
 const fuelNote = () => `Par aller-retour : ${fmt(D.drone.trip)} MJ + ${fmt(D.drone.perM)} MJ par mètre entre les héliports = ${fmt(tripMJ())} MJ, soit <b class="num">${fmt(fuelTrip())}</b> × ${esc(name(T.fuel))} (${fmt(D.items[T.fuel].mj)} MJ chacun). Distance à vol d'oiseau : le relief peut allonger le trajet.`;
+/* One fuel in the listbox: its energy and how many one round trip burns at the distance typed. */
+const fuelOptHtml = (c, i) => `<div class="ropt" role="option" id="ro-${i}" data-val="${c}" aria-selected="${c === T.fuel}" tabindex="-1"><div class="ro-name">${icon(c, "sm")}<span class="ro-nm">${esc(name(c))}</span></div><div class="ro-mach"><span><span class="num">${fmt(D.items[c].mj)}</span> MJ · <span class="num">${fmt(tripMJ() / D.items[c].mj)}</span> par aller-retour</span></div></div>`;
 const fuelMin = (n) => `${esc(name(T.fuel))} : <span class="num">${fmt(n)}/min</span>`;
 const plural = (n, one, many) => `${fmt(n)} ${n > 1 ? many || one + "s" : one}`;
 const tierRate = (b) => (b.fl ? (b.tier === "Mk.1" ? PIPE / 2 : PIPE) : BELT[+b.tier.slice(3) - 1]);
@@ -1684,7 +1696,8 @@ function onTransportNum(el) {
   if (v === null) return;
   if (el.id === "tdist") {
     if (v > 100) { v = 100; el.value = fmtIn(v); }
-    T.dist = v; const n = document.getElementById("tfuelnote"); if (n) n.innerHTML = fuelNote();
+    T.dist = v > 0 ? v : 1;                                 // 0 km → 1 km (the field shows it when left)
+    const n = document.getElementById("tfuelnote"); if (n) n.innerHTML = fuelNote();
   }
   else { if (v > MAX_RATE) { v = MAX_RATE; el.value = fmtIn(v); } T.lines[+el.dataset.trate].rate = v; }
   saveT(); updateTransport();

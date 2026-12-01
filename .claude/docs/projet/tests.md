@@ -21,6 +21,8 @@ npm test
 | Train, 1 400 minerai/min, aller-retour 4 min + arrêts | wagon 3 200 ÷ 4,9 min = 653,06/min → 3 wagons |
 | Drones, 400 minerai de fer/min, aller-retour 3 min, 2 km, batteries | 1 drone = 900 ÷ 3 = 300/min → 2 drones ; 24 000 + 6 × 2 000 = 36 000 MJ = 6 batteries par aller-retour ; 2 × 6 ÷ 3 = 4 batteries/min |
 | Idem en carburant de fusée conditionné | 36 000 ÷ 7 200 = 5 par aller-retour ; 2 × 5 ÷ 3 = 3,33/min |
+| Idem en batteries, liste des carburants | 7 options avec icône ; ↓ puis Entrée : carburant conditionné, 36 000 ÷ 750 = 48 par aller-retour, 2 × 48 ÷ 3 = 32/min, focus rendu au bouton |
+| Idem, distance saisie 0 km | compte pour 1 km : 30 000 MJ = 40 carburants conditionnés, 2 × 40 ÷ 3 = 26,67/min ; le champ affiche 1 en le quittant |
 | Idem avec tapis Mk.3 vers les quais | 2 × 270 = 540/min par quai → 3 quais ; 1 400 ÷ 3 = 466,67/min par quai → 2 tapis Mk.3 ; seul le repère « conteneur industriel » s'affiche |
 | Importer (modale) | bouton désactivé pour un champ vide, `…/#usine` (« aucune pièce »), un lien sans `#usine`, des pièces inconnues ; actif pour un lien valide ; lien valide entouré d'espaces : « Lien valide : 1 pièce (Cadre modulaire lourd) » ; usine 1 choisie : bouton « Remplacer l'usine 1 » et avertissement, puis remplacement, 341,54 minerai de fer, toujours une seule usine |
 | Lien `#usine:ModularFrameHeavy*2;IronIngot=Alternate_PureIronIngot` | 341,54 minerai ; « Partager » redonne le même lien ; `#usine` remplace le lien dans l'historique (longueur 2) |

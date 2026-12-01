@@ -204,10 +204,11 @@ function checkImages() {
       const li = await page.$$eval(".bgrp li", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
       check(txt === "2 drones" && li.includes(t.li), `Drones (${t.fuel}) : attendu « 2 drones » et « ${t.li} », obtenu « ${txt} » ${JSON.stringify(li)}`);
       if (t.fuel === "Desc_Battery_C") {
-        // ports: one per drone at departure (a port holds one drone), the arrival port has none
-        const tot = await page.$eval(".btotal", (e) => e.textContent.replace(/\s+/g, " "));
-        check(li.includes("2 héliports de départ, 1 drone dans chacun") && li.includes("1 héliport d'arrivée, sans drone1") && tot.includes("3 héliports1 : 2 de départ, 1 d'arrivée"),
-          `Drones · héliports : attendu départ (1 drone chacun) et arrivée sans drone, obtenu ${JSON.stringify(li)} · ${tot}`);
+        // ports: a port holds one drone and receives any number, so 2 drones need 2 ports (one on each side), 200 MW
+        const cards = await page.$$eval(".btotal .tcard", (els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim()));
+        check(li.includes("2 héliports, 1 drone dans chacun, au départ et à l'arrivée (au moins 1 de chaque côté)1")
+          && cards.includes("2dronesBatterie : 4/min") && cards.includes("2héliports1 drone dans chacun1") && cards.some((c) => c.startsWith("200MW")),
+          `Drones · héliports : attendu 2 héliports pour 2 drones (carte séparée, 200 MW), obtenu ${JSON.stringify(li)} · ${JSON.stringify(cards)}`);
         // fuel listbox: 7 fuels with their icon; keyboard down + Enter picks the next one (Carburant conditionné, 750 MJ:
         // 36 000 ÷ 750 = 48 per round trip, 2 × 48 ÷ 3 = 32/min)
         await page.click("#tfuel");

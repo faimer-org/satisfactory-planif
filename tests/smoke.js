@@ -475,6 +475,9 @@ function checkImages() {
       const menu = await page.$$eval("#rmenu .ropt .ro-nm", (os) => os.map((o) => o.textContent).join(" | "));
       check(raws === "Charbon 25 / min, Soufre 25 / min" && saved === "{}" && menu === "Charbon compacté | Fourni de l'extérieur",
         `Menu des recettes · Charbon compacté sans recette de sous-produit : ressources ${raws}, choix enregistrés ${saved}, menu ${menu}`);
+      // a menu that fits on screen has nothing to scroll (its border once left 2 px of overflow, so a scrollbar showed)
+      const ov = await page.$eval("#rmenu", (m) => ({ over: m.scrollHeight - m.clientHeight, h: m.offsetHeight, room: Math.round(innerHeight * 0.7) }));
+      check(ov.h < ov.room && ov.over === 0, `Menu des recettes · liste courte sans défilement : ${ov.over} px de débordement, hauteur ${ov.h} px (place ${ov.room} px)`);
       if (errors.length) check(false, `Menu des recettes · sous-produit · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }

@@ -407,7 +407,8 @@ function placeMenu() {
   const w = Math.min(Math.max(b.width, btn.dataset.fpick != null ? 320 : 440), innerWidth - 16);
   rmenu.style.width = w + "px";
   const below = innerHeight - b.bottom - 12, above = b.top - 12;
-  const h = Math.min(rmenu.scrollHeight, Math.max(below, above), innerHeight * 0.7);
+  // natural height, borders included (max-height is border-box) and rounded up: scrollHeight alone left a 2px overflow, so a scrollbar showed on menus that fit
+  const h = Math.min(Math.ceil(rmenu.getBoundingClientRect().height), Math.max(below, above), innerHeight * 0.7);
   rmenu.style.maxHeight = h + "px";
   rmenu.style.left = Math.max(8, Math.min(b.left, innerWidth - w - 8)) + "px";
   rmenu.style.top = (below >= h || below >= above ? b.bottom + 6 : b.top - h - 6) + "px";

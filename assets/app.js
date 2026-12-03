@@ -19,7 +19,7 @@ let choice = {};
 function useChoices() { choice = view === "factory" ? choiceF : {}; }
 let sel = null;
 let view = "item";                           // "item" | "factory"
-const othersOpen = { main: false, byp: false };   // item sheet: "Autres recettes" / "Obtenu en sous-produit" unfolded
+const othersOpen = { main: false, byp: false, arch: false };   // item sheet: "Autres recettes" / "Obtenu en sous-produit" / architecture buildings unfolded
 let qMode = store.get("sp-qmode", "unit");   // "unit" = for 1 part, "machine" = per minute for 1 machine
 let tab = "uses", tabI = store.get("sp-tab-i", "uses"), tabF = store.get("sp-tab-f", "steps");
 let flash = "";
@@ -652,7 +652,30 @@ function usesList(c) {
   const dep = Object.keys(D.items).filter((k) => k !== c && recipeOf(k) && needs(k, c) && uMatch(k));
   h += `<h3 class="uh" style="margin-top:20px">Tout ce qui en dépend, avec vos recettes actuelles · ${dep.length}</h3>`;
   h += byStep(dep, "Aucune pièce ne correspond.");
-  return h + `<p class="note">Le chiffre à gauche est l'étape de production de la pièce, comptée depuis les ressources brutes.</p>`;
+  h += `<p class="note">Le chiffre à gauche est l'étape de production de la pièce, comptée depuis les ressources brutes.</p>`;
+  return h + buildList(c);
+}
+/* Buildings whose construction cost includes the part (direct ingredient only), grouped like the build menu.
+   Architecture is folded: dozens of foundations, walls and ramps would bury the rest. */
+function buildList(c) {
+  const q = fold(uF.q.trim()), FIC = "FICSMAS (événement)";
+  const bs = Object.values(D.buildings).filter((b) => b.i.some(([i]) => i === c) && (uF.ev || b.g !== FIC) && (!q || fold(b.fr).includes(q)));
+  const chip = (b) => {
+    const n = b.i.find(([i]) => i === c)[1];
+    const cost = "Coût : " + b.i.map(([i, a]) => `${fmt(a)} ${name(i)}`).join(" · ");
+    return `<span class="chip static" data-tip="${esc(cost)}">${b.ico ? mIcon(b.ico) : ""}<span class="num qn">${fmt(n)}${unit(c)}</span>${esc(b.fr)}</span>`;
+  };
+  const grp = (g, list) => `<div class="chips">${list.sort((a, b) => a.fr.localeCompare(b.fr, "fr")).map(chip).join("")}</div>`;
+  let h = `<h3 class="uh" style="margin-top:20px">Utilisé pour construire · ${bs.length} bâtiment${bs.length > 1 ? "s" : ""}</h3>`;
+  if (!bs.length) return h + `<p class="empty">Aucun bâtiment ne correspond.</p>`;
+  for (const g of D.bcats) {
+    const list = bs.filter((b) => b.g === g);
+    if (!list.length) continue;
+    h += g === "Architecture"
+      ? `<details class="others bldg" data-grp="arch"${othersOpen.arch ? " open" : ""}><summary class="eyebrow">${g} · ${list.length}</summary>${grp(g, list)}</details>`
+      : `<div class="bldg"><div class="eyebrow">${g} · ${list.length}</div>${grp(g, list)}</div>`;
+  }
+  return h + `<p class="note">Quantité pour construire un bâtiment ; survolez-le pour voir son coût complet. Seul le coût direct compte : un bâtiment qui demande une pièce fabriquée à partir de celle-ci n'est pas listé.</p>`;
 }
 function withoutList(c) {
   const list = Object.keys(D.items).filter((k) => k !== c && recipeOf(k) && !needs(k, c) && uMatch(k));
@@ -865,7 +888,7 @@ let navPush = false;
 function setHash(h) { try { if (location.hash !== "#" + h) history[navPush ? "pushState" : "replaceState"](null, "", "#" + h); } catch (e) {} }
 function select(c) {
   if (!D.items[c]) return;
-  if (c !== sel) othersOpen.main = othersOpen.byp = false;   // another part: its recipe groups start folded (kept when coming back from Mon usine or Transport)
+  if (c !== sel) othersOpen.main = othersOpen.byp = othersOpen.arch = false;   // another part: its recipe groups start folded (kept when coming back from Mon usine or Transport)
   sel = c; view = "item"; useChoices();
   store.set("sp-sel", c); store.set("sp-view", view);
   setHash(hashOf(c));

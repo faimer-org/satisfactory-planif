@@ -12,6 +12,7 @@ What it does:
 - default ("std") recipe per item and the list of every recipe producing it ("opts")
 - items: en/fr names, fluid, raw resource, stack size, sink points, category, FICSMAS flag, energy (solid fuels)
 - drone: drone port trip cost (fixed MJ + MJ per metre)
+- buildings: build gun recipes (French name, build menu group, cost), for the item sheet
 - categories come from scripts/categories.json; unknown new items go to "Autres" (edit the file to place them)
 - extractors of raw resources (miners, pumps, resource well extractor + pressurizer): name, power, rate per minute
 - icons are NOT extracted from the game: the script only flags whether assets/images/items/<Item>.png exists
@@ -144,6 +145,47 @@ fx['press'] = dict(fr=fr_name.get(press['ClassName']) or press['mDisplayName'], 
 port = next(c for c in EN['FGBuildableDroneStation'] if c['ClassName'] == 'Build_DroneStation_C')
 drone = dict(trip=float(port['mTripPowerCost']), perM=float(port['mTripPowerPerMeterCost']))
 
+# Buildings made with the build gun and their cost, for the "used in buildings" list of the item sheet.
+# Group = build menu sub-category, gathered under a French heading (the menu headings are not in the Docs files).
+# Kept only when a schematic unlocks them (112 leftovers are unlocked by nothing: old conveyor walls, a pipeline junction…).
+# Architecture variants with the same French name and cost are merged (Fondation (1 m) exists in several looks).
+BGROUP = {'Production': 'Workstations Smelters Manufacturers Miners OilProduction',
+          'Énergie': 'Generators PowerPoles',
+          'Logistique': 'ConveyorBelts ConveyLift ConveyorAttachments ConverPole ConveyorConnections Monitoring Pipes PipeSupport',
+          'Organisation': 'Storage Lights Signs Towers Utility BlueprintDesigners',
+          'Transport': 'Vehicles Trains HyperTubes JumpPads Elevators Portal',
+          'Spécial': 'Progression AWESOME',
+          'FICSMAS (événement)': 'Event'}
+BGROUP = {s: g for g, ss in BGROUP.items() for s in ss.split()}
+bdesc = {c['ClassName']: c for c in EN['FGBuildingDescriptor']}
+vehicles = {c['ClassName'] for c in EN['FGVehicleDescriptor']}
+buildings, seen = {}, set()
+for c in sorted(EN['FGRecipe'], key=lambda c: c['ClassName']):
+    if 'BP_BuildGun' not in c.get('mProducedIn', '') or not unlock.get(c['ClassName']):
+        continue
+    ins, outs = conv(c['mIngredients']), conv(c['mProduct'])
+    if not ins or not outs:
+        continue
+    o = outs[0][0]
+    sub = re.search(r'SC_(\w+?)_C', bdesc.get(o, {}).get('mSubCategories', ''))
+    g = 'Transport' if o in vehicles else BGROUP.get(sub.group(1), 'Architecture') if sub else 'Autres'
+    fr = (fr_name.get(c['ClassName']) or c['mDisplayName']).replace(' ', ' ')
+    if g == 'Architecture':
+        sig = (fr, json.dumps(ins))
+        if sig in seen:
+            continue
+        seen.add(sig)
+    # Somersloop and Mercer Sphere are in no production recipe, so they have no sheet: left out of the cost
+    ins = [x for x in ins if x[0] in used]
+    if not ins:
+        continue
+    b = dict(fr=fr, g=g, i=ins)
+    bcls = 'Build_' + o[len('Desc_'):] if o.startswith('Desc_') else o
+    if os.path.exists(os.path.join(root, 'assets', 'images', 'machines', bcls + '.png')):
+        b['ico'] = bcls
+    buildings[c['ClassName']] = b
+bcats = ['Production', 'Énergie', 'Logistique', 'Organisation', 'Transport', 'Spécial', 'Architecture', 'Autres', 'FICSMAS (événement)']
+
 catf = json.load(open(os.path.join(root, 'scripts', 'categories.json'), encoding='utf-8'))
 EVENT = re.compile(r'Xmas|CandyCane|Fireworks|Gift|Snow')
 items, new_items = {}, []
@@ -174,10 +216,13 @@ data = dict(
                       'std': 'objet -> recette par défaut', 'opts': 'objet -> toutes les recettes qui le produisent',
                       'machines': 'classe -> nom français', 'cats': 'ordre des catégories du catalogue',
                       'extractors': 'classe -> {fr, mw, rate (/min à 100 % sur gisement normal), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur)}',
-                      'drone': 'port de drones : {trip (MJ fixes par aller-retour), perM (MJ par mètre entre les ports)}'}),
+                      'drone': 'port de drones : {trip (MJ fixes par aller-retour), perM (MJ par mètre entre les ports)}',
+                      'buildings': 'recette de construction -> {fr, g (groupe du menu), i: [[objet, quantité]], ico (classe du bâtiment, si son icône existe)}',
+                      'bcats': 'ordre des groupes de bâtiments'}),
     version='1.2 – fichiers du jeu (CommunityResources/Docs)',
     items=items, recipes=recipes, std=std, opts=opts,
-    machines={k: v['fr'] for k, v in machines.items()}, cats=catf['order'], extractors=extractors, drone=drone)
+    machines={k: v['fr'] for k, v in machines.items()}, cats=catf['order'], extractors=extractors, drone=drone,
+    buildings=buildings, bcats=bcats)
 json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f"items {len(items)} · recipes {len(recipes)} (alt {sum(r['alt'] for r in recipes.values())}) · default recipes {len(std)}")
 if new_items:

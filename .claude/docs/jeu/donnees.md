@@ -14,6 +14,8 @@ Source : `<installation Satisfactory>/CommunityResources/Docs/en-US.json` et `fr
 | `cats` | ordre des catégories du catalogue (se termine par « Autres », « FICSMAS (événement) ») |
 | `extractors` | classe d'extracteur → `{fr, mw, rate (/min à 100 % sur gisement normal ; fluides en m³), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur : {fr, mw}, extracteur de puits seulement)}` |
 | `drone` | port de drones (`Build_DroneStation_C`) : `{trip (MJ fixes par aller-retour, `mTripPowerCost`), perM (MJ par mètre entre les ports, `mTripPowerPerMeterCost`)}` |
+| `buildings` | recette de construction → `{fr, g (groupe du menu de construction), i ([[objet, quantité]], coût), ico (classe `Build_…` du bâtiment, si son icône existe dans `assets/images/machines/`)}` |
+| `bcats` | ordre des groupes de bâtiments |
 
 ## Règles de génération (`scripts/build_data.py`)
 
@@ -22,6 +24,7 @@ Source : `<installation Satisfactory>/CommunityResources/Docs/en-US.json` et `fr
 - **Recette par défaut** : classement (alternative +100, produit secondaire +50, « Unpackage » +40, convertisseur produisant une ressource brute +30, nom différent de l'objet +1). Exception codée : Lingot de ficsite → `Recipe_FicsiteIngot_AL_C` (les trois recettes sont standard en 1.2 ; l'aluminium demande le moins d'É.M.E. par lingot, 8 contre 12 au caterium et 16 au fer, et c'est le choix de satisfactory-calculator.com).
 - **Jamais un sous-produit par défaut** : seules les recettes dont l'objet est la sortie principale peuvent être la recette par défaut. Sans recette standard de ce type, c'est la première recette alternative qui le fabrique en sortie principale, sinon aucune. Avant cette règle, le Charbon compacté avait pour défaut « Carburant ionisé » (dont il n'est qu'un sous-produit) et semblait dépendre de l'Électrolimace bleue. Concernés en 1.2 : Charbon compacté, Résine polymère, Résidus de pétrole lourd (défaut alternatif ; ils étaient en sous-produit de Carburant ionisé, Carburant et Plastique), Foreuse portable (défaut alternatif ; elle n'en avait aucun), Silice dissoute (aucun : sous-produit d'une alternative seulement).
 - **`ws`** : pour un objet dont la recette par défaut est alternative, sa recette standard de l'atelier d'équipement (`BP_WorkshopComponent`), si elle existe : seulement affichée sur la fiche, jamais planifiée. En 1.2 : Foreuse portable (2 plaques de fer + 4 barres de fer).
+- **Bâtiments** (`buildings`) : recettes du pistolet de construction (`BP_BuildGun`) qui ont un coût et qu'un schéma débloque (112 restes inutilisés écartés : anciens murs pour convoyeur, jonction de pipeline…). Groupe = sous-catégorie du menu (`mSubCategories` du descripteur), rangée sous un titre français codé dans le script (Production, Énergie, Logistique, Organisation, Transport, Spécial, Architecture, FICSMAS ; les véhicules vont en Transport) : les titres du menu ne sont pas dans les fichiers Docs. En architecture, les variantes de même nom et même coût sont fusionnées (Fondation (1 m) existe en plusieurs aspects). Somersloop et Sphère de Mercer n'entrent dans aucune recette de production : absentes de `items`, elles sont retirées du coût (Amplificateur de puissance extraterrestre, Relais du dépôt dimensionnel). En 1.2 : 270 bâtiments, dont 123 d'architecture.
 - **Puissance** des machines à puissance variable (accélérateur, convertisseur, encodeur) : `constante + facteur / 2` (moyenne).
 - **Extracteurs** : foreuses Mk.1 à Mk.3, Puit de pétrole, Pompe à eau, Extracteur de puits de ressources (+ Pressuriseur). Débit = `mItemsPerCycle / mExtractCycleTime × 60` (÷ 1 000 pour les fluides) ; ressources = `mAllowedResources` (toutes les ressources solides pour les foreuses). L'extracteur de puits n'est gardé que pour ce qu'aucun autre extracteur ne donne (azote). La Pompe à eau n'a pas de pureté (posée sur l'eau, pas sur un gisement).
 - Noms français : ceux du jeu (`fr.json`).
@@ -35,7 +38,7 @@ cp "<Satisfactory>/CommunityResources/Docs/en-US.json" "<Satisfactory>/Community
 python3 scripts/build_data.py game-docs assets/data.json
 ```
 
-Avec les fichiers 1.2, le script reproduit `assets/data.json` à l'identique (vérifié le 2026-11-09, même SHA-256).
+Avec les fichiers 1.2, le script reproduit `assets/data.json` à l'identique (vérifié le 2026-11-09, même SHA-256 ; le 2026-12-03, ajout de `buildings` et `bcats`, le reste inchangé).
 
 ## Valeurs absentes des fichiers Docs
 

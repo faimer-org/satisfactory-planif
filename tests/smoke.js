@@ -545,10 +545,28 @@ function checkImages() {
       // Blue Power Slug: everything that depends on it goes through the Power Shard; Compacted Coal no longer does
       const { page, errors } = await open(browser, {}, "#desc-crystal-c");
       await page.waitForSelector("#ulist .chip", { timeout: 10000 });
-      const deps = await page.$$eval("#ulist .chip", (els) => [...new Set(els.map((e) => e.textContent.trim()))].sort());
+      const deps = await page.$$eval("#ulist .chip[data-pick]", (els) => [...new Set(els.map((e) => e.textContent.trim()))].sort());
       const want = ["Carburant ionisé", "Carburant ionisé conditionné", "Matrice de charge extraterrestre", "Éclat de charge"].sort();
       check(JSON.stringify(deps) === JSON.stringify(want), `Électrolimace bleue · utilisé dans : attendu ${JSON.stringify(want)}, obtenu ${JSON.stringify(deps)}`);
       if (errors.length) check(false, `Électrolimace bleue · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
+      // Iron Plate, "Utilisé pour construire": build gun costs from the game files. Établi = 3 plates + 3 rods,
+      // Atelier d'équipement = 6 plates + 4 rods, Foreuse Mk.1 = 1 portable miner + 10 plates + 10 concrete.
+      // 55 buildings (19 of them architecture, folded); the FICSMAS ones only with the box ticked.
+      const { page, errors } = await open(browser, {}, "#desc-ironplate-c");
+      await page.waitForSelector("#ulist .bldg", { timeout: 10000 });
+      const head = await page.$eval("#ulist h3.uh:last-of-type", (h) => h.textContent.trim());
+      const prod = await page.$eval("#ulist .bldg", (g) => [g.querySelector(".eyebrow").textContent, ...[...g.querySelectorAll(".chip")].map((c) => c.textContent.trim())]);
+      const tip = await page.$eval("#ulist .bldg .chip:nth-child(2)", (c) => c.dataset.tip);
+      const arch = await page.$eval("#ulist details.bldg", (d) => [d.open, d.querySelector("summary").textContent]);
+      check(head === "Utilisé pour construire · 55 bâtiments" && JSON.stringify(prod) === JSON.stringify(["Production · 3", "6Atelier d'équipement", "3Établi", "10Foreuse Mk.1"])
+        && tip === "Coût : 3 Plaque de fer · 3 Barre de fer" && !arch[0] && arch[1] === "Architecture · 19",
+        `Plaque de fer · bâtiments : ${head} ; ${JSON.stringify(prod)} ; « ${tip} » ; architecture ${JSON.stringify(arch)}`);
+      await page.fill("#uq", "foreuse");
+      await page.waitForFunction(() => document.querySelector("#ulist h3.uh:last-of-type").textContent.includes("· 1 bâtiment"));
+      if (errors.length) check(false, `Plaque de fer · bâtiments · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }
     {

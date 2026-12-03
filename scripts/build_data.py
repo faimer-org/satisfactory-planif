@@ -159,7 +159,7 @@ BGROUP = {'Production': 'Workstations Smelters Manufacturers Miners OilProductio
 BGROUP = {s: g for g, ss in BGROUP.items() for s in ss.split()}
 bdesc = {c['ClassName']: c for c in EN['FGBuildingDescriptor']}
 vehicles = {c['ClassName'] for c in EN['FGVehicleDescriptor']}
-buildings, seen = {}, set()
+buildings, seen, no_icon = {}, set(), []
 for c in sorted(EN['FGRecipe'], key=lambda c: c['ClassName']):
     if 'BP_BuildGun' not in c.get('mProducedIn', '') or not unlock.get(c['ClassName']):
         continue
@@ -180,9 +180,10 @@ for c in sorted(EN['FGRecipe'], key=lambda c: c['ClassName']):
     if not ins:
         continue
     b = dict(fr=fr, g=g, i=ins)
-    bcls = 'Build_' + o[len('Desc_'):] if o.startswith('Desc_') else o
-    if os.path.exists(os.path.join(root, 'assets', 'images', 'machines', bcls + '.png')):
-        b['ico'] = bcls
+    if os.path.exists(os.path.join(root, 'assets', 'images', 'buildings', o + '.png')):
+        b['ico'] = o
+    else:
+        no_icon.append(o)
     buildings[c['ClassName']] = b
 bcats = ['Production', 'Énergie', 'Logistique', 'Organisation', 'Transport', 'Spécial', 'Architecture', 'Autres', 'FICSMAS (événement)']
 
@@ -217,7 +218,7 @@ data = dict(
                       'machines': 'classe -> nom français', 'cats': 'ordre des catégories du catalogue',
                       'extractors': 'classe -> {fr, mw, rate (/min à 100 % sur gisement normal), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur)}',
                       'drone': 'port de drones : {trip (MJ fixes par aller-retour), perM (MJ par mètre entre les ports)}',
-                      'buildings': 'recette de construction -> {fr, g (groupe du menu), i: [[objet, quantité]], ico (classe du bâtiment, si son icône existe)}',
+                      'buildings': 'recette de construction -> {fr, g (groupe du menu), i: [[objet, quantité]], ico (descripteur du bâtiment, si assets/images/buildings/<ico>.png existe)}',
                       'bcats': 'ordre des groupes de bâtiments'}),
     version='1.2 – fichiers du jeu (CommunityResources/Docs)',
     items=items, recipes=recipes, std=std, opts=opts,
@@ -227,6 +228,8 @@ json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators
 print(f"items {len(items)} · recipes {len(recipes)} (alt {sum(r['alt'] for r in recipes.values())}) · default recipes {len(std)}")
 if new_items:
     print('New items placed by default, add them to scripts/categories.json:', ', '.join(new_items))
+if no_icon:
+    print('Buildings without icon (assets/images/buildings/<Desc>.png missing):', ', '.join(no_icon))
 missing = [c for c, i in items.items() if not i['ico']]
 if missing:
     print('Items without icon (assets/images/items/<Item>.png missing):', ', '.join(missing))

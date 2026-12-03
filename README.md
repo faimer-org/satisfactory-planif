@@ -12,4 +12,4 @@ Fonctionne dans le navigateur, sans compte ni installation ; vos usines restent 
 
 ## Droits
 
-Les noms, données et icônes du jeu appartiennent à Coffee Stain Studios. Les icônes proviennent du projet [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Projet de fan, non affilié à Coffee Stain Studios.
+Les noms, données et icônes du jeu appartiennent à Coffee Stain Studios. Les icônes proviennent du projet [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools), et celles de 26 bâtiments du [wiki Satisfactory](https://satisfactory.wiki.gg/). Projet de fan, non affilié à Coffee Stain Studios.

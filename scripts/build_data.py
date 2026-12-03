@@ -211,7 +211,7 @@ for c in sorted(used):
 data = dict(
     meta=dict(title='Satisfactory – données de production',
               source='Fichiers du jeu CommunityResources/Docs (en-US.json, fr.json)',
-              icons='Icônes 64 px issues du projet SatisfactoryTools (ressources du jeu, © Coffee Stain Studios)',
+              icons='Icônes 64 px issues du projet SatisfactoryTools et, pour 26 bâtiments, du wiki satisfactory.wiki.gg (ressources du jeu, © Coffee Stain Studios)',
               format={'items': 'classe -> {en, fr, fl (fluide), raw (ressource brute), ico, sink, cat, st (taille de pile ; fluides en litres), ev (FICSMAS), mj (énergie en MJ, objets solides combustibles), ws (recette standard de l\'atelier, sans recette standard en machine)}',
                       'recipes': 'classe -> {en, fr, alt, mam (alternative du M.A.M.), m (machine), t (s par cycle), mw (MW moyens à 100 %), i/o: [[objet, quantité par cycle]] ; fluides en m³}',
                       'std': 'objet -> recette par défaut', 'opts': 'objet -> toutes les recettes qui le produisent',

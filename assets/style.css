@@ -307,6 +307,12 @@ tr.flash > td { animation: rowFlash 1.6s ease-out; }
 .rc-flow { display: grid; gap: 8px; }
 .rc-byp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; color: var(--muted); }
 details.others > summary { cursor: pointer; }
+.bldg { margin-top: 12px; }
+.bldg > .eyebrow, .bldg > summary { margin-bottom: 6px; }
+details.bldg > summary { list-style: none; }
+details.bldg > summary::-webkit-details-marker { display: none; }
+details.bldg > summary::before { content: "▸ "; }
+details.bldg[open] > summary::before { content: "▾ "; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--sunk); }
 .segb { border: 0; background: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; color: var(--muted); }

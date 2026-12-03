@@ -9,7 +9,7 @@ assets/                            tout ce que la page charge
   data.json                        données du jeu, générées par scripts/build_data.py
   images/items/<Item>.png          168 icônes d'objets (64 px), nom = classe de l'objet (Desc_IronPlate_C.png)
   images/machines/<Build>.png      11 icônes de machines (Build_ConstructorMk1_C.png…)
-  images/buildings/<Desc>.png      246 icônes de bâtiments (64 px), nom = descripteur du bâtiment (Desc_WorkBench_C.png)
+  images/buildings/<Desc>.png      272 icônes de bâtiments (64 px ; SatisfactoryTools, 26 du wiki), nom = descripteur du bâtiment (Desc_WorkBench_C.png)
 scripts/build_data.py              régénère assets/data.json depuis les fichiers du jeu
 scripts/categories.json            catégorie de chaque objet + ordre des catégories du catalogue
 tests/smoke.js                     test Playwright (valeurs connues, ressources en 404, mise en page)

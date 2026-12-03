@@ -14,7 +14,7 @@ Source : `<installation Satisfactory>/CommunityResources/Docs/en-US.json` et `fr
 | `cats` | ordre des catégories du catalogue (se termine par « Autres », « FICSMAS (événement) ») |
 | `extractors` | classe d'extracteur → `{fr, mw, rate (/min à 100 % sur gisement normal ; fluides en m³), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur : {fr, mw}, extracteur de puits seulement)}` |
 | `drone` | port de drones (`Build_DroneStation_C`) : `{trip (MJ fixes par aller-retour, `mTripPowerCost`), perM (MJ par mètre entre les ports, `mTripPowerPerMeterCost`)}` |
-| `buildings` | recette de construction → `{fr, g (groupe du menu de construction), i ([[objet, quantité]], coût), ico (classe `Build_…` du bâtiment, si son icône existe dans `assets/images/machines/`)}` |
+| `buildings` | recette de construction → `{fr, g (groupe du menu de construction), i ([[objet, quantité]], coût), ico (descripteur `Desc_…` du bâtiment, si `assets/images/buildings/<ico>.png` existe)}` |
 | `bcats` | ordre des groupes de bâtiments |
 
 ## Règles de génération (`scripts/build_data.py`)
@@ -30,6 +30,7 @@ Source : `<installation Satisfactory>/CommunityResources/Docs/en-US.json` et `fr
 - Noms français : ceux du jeu (`fr.json`).
 - Catégories : `scripts/categories.json`. Un nouvel objet absent du fichier tombe dans « Autres » (ou FICSMAS si son nom correspond à `Xmas|CandyCane|Fireworks|Gift|Snow`) et le script le signale.
 - Les icônes ne sont pas extraites du jeu : elles viennent du projet [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Un nouvel objet sans `assets/images/items/<Item>.png` est signalé.
+- Icônes de bâtiments : `www/assets/images/items/<descripteur en minuscules, _ → ->_64.png` de SatisfactoryTools (ex. `desc-workbench-c_64.png` → `Desc_WorkBench_C.png`), récupérées le 2026-12-04. 26 bâtiments n'y ont pas d'icône (ascenseur, passerelles, escaliers, grande porte de garage, groupeur prioritaire, moniteur de cadence, station pour camions-citernes…) : la pastille montre un carré vide, et le script les liste.
 
 ## Régénérer après une mise à jour du jeu
 

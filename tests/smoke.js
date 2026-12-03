@@ -108,6 +108,8 @@ function checkImages() {
   const machines = Object.keys(D.machines).filter((m) => !img("machines", m));
   check(!items.length, `Icônes d'objets (ico: true) présentes : ${items.length ? "manquantes " + items.join(", ") : "toutes"}`);
   check(!machines.length, `Icônes de machines présentes : ${machines.length ? "manquantes " + machines.join(", ") : "toutes"}`);
+  const blds = Object.values(D.buildings).filter((b) => b.ico && !img("buildings", b.ico)).map((b) => b.ico);
+  check(!blds.length, `Icônes de bâtiments (ico) présentes : ${blds.length ? "manquantes " + blds.join(", ") : "toutes"}`);
 }
 
 (async () => {
@@ -555,17 +557,28 @@ function checkImages() {
       // Iron Plate, "Utilisé pour construire": build gun costs from the game files. Établi = 3 plates + 3 rods,
       // Atelier d'équipement = 6 plates + 4 rods, Foreuse Mk.1 = 1 portable miner + 10 plates + 10 concrete.
       // 55 buildings (19 of them architecture, folded); the FICSMAS ones only with the box ticked.
+      // Chip: building icon, name, "–", quantity, part icon, part name. Every section folds; a folded one stays folded
+      // when the list is re-rendered (filter) and on another part's sheet.
       const { page, errors } = await open(browser, {}, "#desc-ironplate-c");
       await page.waitForSelector("#ulist .bldg", { timeout: 10000 });
-      const head = await page.$eval("#ulist h3.uh:last-of-type", (h) => h.textContent.trim());
-      const prod = await page.$eval("#ulist .bldg", (g) => [g.querySelector(".eyebrow").textContent, ...[...g.querySelectorAll(".chip")].map((c) => c.textContent.trim())]);
-      const tip = await page.$eval("#ulist .bldg .chip:nth-child(2)", (c) => c.dataset.tip);
-      const arch = await page.$eval("#ulist details.bldg", (d) => [d.open, d.querySelector("summary").textContent]);
-      check(head === "Utilisé pour construire · 55 bâtiments" && JSON.stringify(prod) === JSON.stringify(["Production · 3", "6Atelier d'équipement", "3Établi", "10Foreuse Mk.1"])
+      const head = () => page.$eval('#ulist [data-fold="u-build"] > summary', (h) => h.textContent.trim());
+      const prod = await page.$eval('#ulist [data-fold="b-Production"]', (g) => [g.querySelector("summary").textContent,
+        ...[...g.querySelectorAll(".chip")].map((c) => [...c.children].map((x) => x.textContent.trim().replace(/\s+/g, " ")).join("|") + "|" + c.querySelectorAll(".ico").length)]);
+      const tip = await page.$eval('#ulist [data-fold="b-Production"] .chip:nth-child(2)', (c) => c.dataset.tip);
+      const arch = await page.$eval('#ulist [data-fold="b-Architecture"]', (d) => [d.open, d.querySelector("summary").textContent]);
+      const h1 = await head();
+      check(h1 === "Utilisé pour construire · 55 bâtiments" && JSON.stringify(prod) === JSON.stringify(["Production · 3",
+        "Atelier d'équipement|–6Plaque de fer|2", "Établi|–3Plaque de fer|2", "Foreuse Mk.1|–10Plaque de fer|2"])
         && tip === "Coût : 3 Plaque de fer · 3 Barre de fer" && !arch[0] && arch[1] === "Architecture · 19",
-        `Plaque de fer · bâtiments : ${head} ; ${JSON.stringify(prod)} ; « ${tip} » ; architecture ${JSON.stringify(arch)}`);
+        `Plaque de fer · bâtiments : ${h1} ; ${JSON.stringify(prod)} ; « ${tip} » ; architecture ${JSON.stringify(arch)}`);
+      await page.click('#ulist [data-fold="u-dep"] > summary');
       await page.fill("#uq", "foreuse");
-      await page.waitForFunction(() => document.querySelector("#ulist h3.uh:last-of-type").textContent.includes("· 1 bâtiment"));
+      await page.waitForFunction(() => document.querySelector('#ulist [data-fold="u-build"] > summary').textContent.includes("· 1 bâtiment"));
+      const depOpen = await page.$eval('#ulist [data-fold="u-dep"]', (d) => d.open);
+      await page.click('.pick[data-pick="Desc_IronRod_C"]');
+      await page.waitForFunction(() => location.hash === "#desc-ironrod-c");
+      const depOpen2 = await page.$eval('#ulist [data-fold="u-dep"]', (d) => d.open);
+      check(!depOpen && !depOpen2, `Utilisé dans · « Tout ce qui en dépend » replié : après filtre ${!depOpen}, sur la fiche Barre de fer ${!depOpen2}`);
       if (errors.length) check(false, `Plaque de fer · bâtiments · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }

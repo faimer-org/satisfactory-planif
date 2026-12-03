@@ -307,12 +307,22 @@ tr.flash > td { animation: rowFlash 1.6s ease-out; }
 .rc-flow { display: grid; gap: 8px; }
 .rc-byp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; color: var(--muted); }
 details.others > summary { cursor: pointer; }
-.bldg { margin-top: 12px; }
-.bldg > .eyebrow, .bldg > summary { margin-bottom: 6px; }
-details.bldg > summary { list-style: none; }
+/* "Utilisé dans": sections fold like "Autres recettes" (native triangle); building groups get a small muted one */
+details.usec > summary { cursor: pointer; }
+details.usec + details.usec { margin-top: 20px; }
+details.usec[open] > summary { margin-bottom: 8px; }
+details.bldg { margin-top: 12px; }
+details.bldg > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 details.bldg > summary::-webkit-details-marker { display: none; }
-details.bldg > summary::before { content: "▸ "; }
-details.bldg[open] > summary::before { content: "▾ "; }
+details.bldg > summary::before { content: "▸"; color: var(--muted); font-size: 14px; }
+details.bldg[open] > summary::before { transform: rotate(90deg); }
+details.bldg > summary:hover::before, details.bldg > summary:hover .eyebrow { color: var(--rust); }
+details.bldg[open] > summary { margin-bottom: 6px; }
+/* building chip: [icon] name – qty [icon] part; the part never splits, it goes to the next line as a whole */
+.bchip { flex-wrap: wrap; row-gap: 2px; }
+.bchip .bname, .bchip .bpart { display: inline-flex; align-items: center; gap: 6px; }
+.bchip .bpart { white-space: nowrap; }
+.bchip .sep { color: var(--muted); }
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--sunk); }
 .segb { border: 0; background: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; color: var(--muted); }

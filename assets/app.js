@@ -20,7 +20,7 @@ function useChoices() { choice = view === "factory" ? choiceF : {}; }
 let sel = null;
 let view = "item";                           // "item" | "factory"
 const othersOpen = { main: false, byp: false };   // item sheet: "Autres recettes" / "Obtenu en sous-produit" unfolded
-const foldOpen = { "b-Architecture": false };   // "Utilisé dans" sections and building groups (data-fold), open unless set here; kept across parts
+const foldOpen = { "b-Architecture": false };   // "Utilisé pour construire": building groups (data-fold), open unless set here; kept across parts
 let qMode = store.get("sp-qmode", "unit");   // "unit" = for 1 part, "machine" = per minute for 1 machine
 let tab = "uses", tabI = store.get("sp-tab-i", "uses"), tabF = store.get("sp-tab-f", "steps");
 let flash = "";
@@ -647,19 +647,20 @@ function byStep(list, empty) {
 function usesList(c) {
   const direct = Object.keys(D.recipes).filter((r) => D.recipes[r].i.some(([i]) => i === c) && (uF.alt || !D.recipes[r].alt));
   const prods = [...new Set(direct.map((r) => D.recipes[r].o[0][0]))].filter(uMatch).sort((a, b) => name(a).localeCompare(name(b), "fr"));
-  let h = foldSec("u-direct", `Directement · ${prods.length} pièce${prods.length > 1 ? "s" : ""}`, prods.length ? `<div class="chips">` + prods.map((p) => {
+  let h = usec("u-direct", `Directement · ${prods.length} pièce${prods.length > 1 ? "s" : ""}`, prods.length ? `<div class="chips">` + prods.map((p) => {
     const rs = direct.filter((r) => D.recipes[r].o[0][0] === p);
     const alt = rs.every((r) => D.recipes[r].alt);
     return `<button class="chip" data-pick="${p}" data-tip-extra="${esc((rs.length > 1 ? "Recettes : " : "Recette : ") + rs.map((r) => (D.recipes[r].alt ? "Alt. " : "") + D.recipes[r].fr.replace(/\s*\(alternative\)\s*$/i, "")).join(" · "))}">${icon(p, "sm")}${esc(name(p))}${alt ? " " + altTag(rs) : ""}</button>`;
   }).join("") + `</div>` : `<p class="empty">Aucune pièce ne correspond.</p>`);
   const dep = Object.keys(D.items).filter((k) => k !== c && recipeOf(k) && needs(k, c) && uMatch(k));
-  h += foldSec("u-dep", `Tout ce qui en dépend, avec vos recettes actuelles · ${dep.length}`, byStep(dep, "Aucune pièce ne correspond.") +
+  h += usec("u-dep", `Tout ce qui en dépend, avec vos recettes actuelles · ${dep.length}`, byStep(dep, "Aucune pièce ne correspond.") +
     `<p class="note">Le chiffre à gauche est l'étape de production de la pièce, comptée depuis les ressources brutes.</p>`);
   return h + buildList(c);
 }
-/* Foldable section of the "Utilisé dans" tab: open by default, state kept in foldOpen across re-renders and parts. */
-function foldSec(key, title, body, cls = "usec", head = (t) => `<h3 class="uh" style="display:inline">${t}</h3>`) {
-  return `<details class="${cls}" data-fold="${key}"${foldOpen[key] === false ? "" : " open"}><summary>${head(title)}</summary>${body}</details>`;
+const usec = (key, title, body) => `<section class="usec" data-sec="${key}"><h3 class="uh">${title}</h3>${body}</section>`;   // section of the "Utilisé dans" tab
+/* Foldable building group: open by default, state kept in foldOpen across re-renders and parts. */
+function foldSec(key, title, body) {
+  return `<details class="bldg" data-fold="${key}"${foldOpen[key] === false ? "" : " open"}><summary><span class="eyebrow">${title}</span></summary>${body}</details>`;
 }
 /* Buildings whose construction cost includes the part (direct ingredient only), grouped like the build menu.
    Architecture is folded: dozens of foundations, walls and ramps would bury the rest. */
@@ -673,13 +674,13 @@ function buildList(c) {
   };
   const grp = (g, list) => `<div class="chips">${list.sort((a, b) => a.fr.localeCompare(b.fr, "fr")).map(chip).join("")}</div>`;
   const title = `Utilisé pour construire · ${bs.length} bâtiment${bs.length > 1 ? "s" : ""}`;
-  if (!bs.length) return foldSec("u-build", title, `<p class="empty">Aucun bâtiment ne correspond.</p>`);
+  if (!bs.length) return usec("u-build", title, `<p class="empty">Aucun bâtiment ne correspond.</p>`);
   let h = "";
   for (const g of D.bcats) {
     const list = bs.filter((b) => b.g === g);
-    if (list.length) h += foldSec("b-" + g, `${g} · ${list.length}`, grp(g, list), "bldg", (t) => `<span class="eyebrow">${t}</span>`);
+    if (list.length) h += foldSec("b-" + g, `${g} · ${list.length}`, grp(g, list));
   }
-  return foldSec("u-build", title, h + `<p class="note">Quantité pour construire un bâtiment ; survolez-le pour voir son coût complet. Seul le coût direct compte : un bâtiment qui demande une pièce fabriquée à partir de celle-ci n'est pas listé.</p>`);
+  return usec("u-build", title, h + `<p class="note">Quantité pour construire un bâtiment ; survolez-le pour voir son coût complet. Seul le coût direct compte : un bâtiment qui demande une pièce fabriquée à partir de celle-ci n'est pas listé.</p>`);
 }
 function withoutList(c) {
   const list = Object.keys(D.items).filter((k) => k !== c && recipeOf(k) && !needs(k, c) && uMatch(k));

@@ -557,23 +557,30 @@ function checkImages() {
       // Iron Plate, "Utilisé pour construire": build gun costs from the game files. Établi = 3 plates + 3 rods,
       // Atelier d'équipement = 6 plates + 4 rods, Foreuse Mk.1 = 1 portable miner + 10 plates + 10 concrete.
       // 55 buildings (19 of them architecture, folded); the FICSMAS ones only with the box ticked.
-      // Chip: building icon, name, "–", quantity, part icon, part name. The three sections do not fold; a folded building
-      // group stays folded when the list is re-rendered (filter) and on another part's sheet.
+      // Chip: building icon and name only. Tooltip: full cost, the part of the sheet in orange (.t-hl).
+      // The three sections do not fold; a folded building group stays folded when the list is re-rendered (filter)
+      // and on another part's sheet.
       const { page, errors } = await open(browser, {}, "#desc-ironplate-c");
       await page.waitForSelector("#ulist .bldg", { timeout: 10000 });
       const head = () => page.$eval('#ulist [data-sec="u-build"] > h3', (h) => h.textContent.trim());
       const prod = await page.$eval('#ulist [data-fold="b-Production"]', (g) => [g.querySelector("summary").textContent,
-        ...[...g.querySelectorAll(".chip")].map((c) => [...c.children].map((x) => x.textContent.trim().replace(/\s+/g, " ")).join("|") + "|" + c.querySelectorAll(".ico").length)]);
-      const tip = await page.$eval('#ulist [data-fold="b-Production"] .chip:nth-child(2)', (c) => c.dataset.tip);
+        ...[...g.querySelectorAll(".chip")].map((c) => c.textContent.trim() + "|" + c.querySelectorAll(".ico").length)]);
+      await page.hover('#ulist [data-fold="b-Production"] .chip:nth-child(2)');
+      await page.waitForSelector("#tip:not([hidden]) .t-hl");
+      const tip = await page.$eval("#tip", (t) => [t.textContent.trim(), t.querySelector(".t-hl").textContent, getComputedStyle(t.querySelector(".t-hl")).color]);
+      await page.mouse.move(0, 0);   // the tooltip can cover the group heading clicked below
+      await page.waitForSelector("#tip", { state: "hidden" });
       const arch = await page.$eval('#ulist [data-fold="b-Architecture"]', (d) => [d.open, d.querySelector("summary").textContent]);
       const h1 = await head();
       check(h1 === "Utilisé pour construire · 55 bâtiments" && JSON.stringify(prod) === JSON.stringify(["Production · 3",
-        "Atelier d'équipement|–6Plaque de fer|2", "Établi|–3Plaque de fer|2", "Foreuse Mk.1|–10Plaque de fer|2"])
-        && tip === "Coût : 3 Plaque de fer · 3 Barre de fer" && !arch[0] && arch[1] === "Architecture · 19",
-        `Plaque de fer · bâtiments : ${h1} ; ${JSON.stringify(prod)} ; « ${tip} » ; architecture ${JSON.stringify(arch)}`);
+        "Atelier d'équipement|1", "Établi|1", "Foreuse Mk.1|1"])
+        && tip[0] === "Coût : 3 Plaque de fer · 3 Barre de fer" && tip[1] === "3 Plaque de fer" && tip[2] === "rgb(232, 135, 90)"
+        && !arch[0] && arch[1] === "Architecture · 19",
+        `Plaque de fer · bâtiments : ${h1} ; ${JSON.stringify(prod)} ; infobulle ${JSON.stringify(tip)} ; architecture ${JSON.stringify(arch)}`);
       const fixed = await page.$$eval('#ulist .usec', (s) => s.map((x) => x.dataset.sec + (x.closest("details") ? "+repliable" : "")).join(","));
       check(fixed === "u-direct,u-dep,u-build", `Utilisé dans · sections non repliables : ${fixed}`);
       await page.click('#ulist [data-fold="b-Production"] > summary');
+      await page.waitForTimeout(100);   // the toggle event (which records the state) fires after the click, before typing
       await page.fill("#uq", "foreuse");
       await page.waitForFunction(() => document.querySelector('#ulist [data-sec="u-build"] > h3').textContent.includes("· 1 bâtiment"));
       const depOpen = await page.$eval('#ulist [data-fold="b-Production"]', (d) => d.open);

@@ -666,12 +666,10 @@ function foldSec(key, title, body) {
    Architecture is folded: dozens of foundations, walls and ramps would bury the rest. */
 function buildList(c) {
   const q = fold(uF.q.trim()), FIC = "FICSMAS (événement)";
-  const bs = Object.values(D.buildings).filter((b) => b.i.some(([i]) => i === c) && (uF.ev || b.g !== FIC) && (!q || fold(b.fr).includes(q)));
-  const chip = (b) => {
-    const n = b.i.find(([i]) => i === c)[1];
-    const cost = "Coût : " + b.i.map(([i, a]) => `${fmt(a)} ${name(i)}`).join(" · ");
-    return `<span class="chip static bchip" data-tip="${esc(cost)}"><span class="bname">${bIcon(b)}${esc(b.fr)}</span><span class="bpart"><span class="sep">–</span><span class="num qn">${fmt(n)}${unit(c)}</span>${icon(c, "sm")}${esc(name(c))}</span></span>`;
-  };
+  const bs = Object.keys(D.buildings).filter((r) => { const b = D.buildings[r]; return b.i.some(([i]) => i === c) && (uF.ev || b.g !== FIC) && (!q || fold(b.fr).includes(q)); })
+    .map((r) => ({ r, ...D.buildings[r] }));
+  // icon and name only; the cost is in the tooltip (bcostTip), the part of this sheet in orange
+  const chip = (b) => `<span class="chip static" data-bcost="${b.r}" data-bfor="${c}">${bIcon(b)}${esc(b.fr)}</span>`;
   const grp = (g, list) => `<div class="chips">${list.sort((a, b) => a.fr.localeCompare(b.fr, "fr")).map(chip).join("")}</div>`;
   const title = `Utilisé pour construire · ${bs.length} bâtiment${bs.length > 1 ? "s" : ""}`;
   if (!bs.length) return usec("u-build", title, `<p class="empty">Aucun bâtiment ne correspond.</p>`);
@@ -680,7 +678,7 @@ function buildList(c) {
     const list = bs.filter((b) => b.g === g);
     if (list.length) h += foldSec("b-" + g, `${g} · ${list.length}`, grp(g, list));
   }
-  return usec("u-build", title, h + `<p class="note">Quantité pour construire un bâtiment ; survolez-le pour voir son coût complet. Seul le coût direct compte : un bâtiment qui demande une pièce fabriquée à partir de celle-ci n'est pas listé.</p>`);
+  return usec("u-build", title, h + `<p class="note">Survolez un bâtiment pour voir son coût de construction ; la quantité de cette pièce y est en orange.</p>`);
 }
 function withoutList(c) {
   const list = Object.keys(D.items).filter((k) => k !== c && recipeOf(k) && !needs(k, c) && uMatch(k));
@@ -1833,9 +1831,17 @@ function itemTip(c, extra) {
   if (extra) h += `<div class="t-row">${esc(extra)}</div>`;
   return h;
 }
+function bcostTip(r, c) {   // building cost, the part c highlighted
+  return "Coût : " + D.buildings[r].i.map(([i, a]) => {
+    const t = `${fmt(a)}${unit(i)} ${esc(name(i))}`;
+    return i === c ? `<span class="t-hl">${t}</span>` : t;
+  }).join(" · ");
+}
 function showTip(el) {
   const ic = el.dataset.pick || el.dataset.tipitem;
-  const html = el.dataset.tip ? esc(el.dataset.tip).replace(/\n/g, "<br>") : ic && D && D.items[ic] ? itemTip(ic, el.dataset.tipExtra) : "";
+  const html = el.dataset.tip ? esc(el.dataset.tip).replace(/\n/g, "<br>")
+    : el.dataset.bcost && D.buildings[el.dataset.bcost] ? bcostTip(el.dataset.bcost, el.dataset.bfor)
+    : ic && D && D.items[ic] ? itemTip(ic, el.dataset.tipExtra) : "";
   if (!html) return;
   tip.innerHTML = html; tip.hidden = false; tipEl = el;
   el.setAttribute("aria-describedby", "tip");
@@ -1854,7 +1860,7 @@ function hideTip(keepPending) {
   tipEl = null; tip.hidden = true;
 }
 const inTip = (n) => n && tip.contains(n);
-const tipTarget = (n) => (n && n.closest && !inTip(n) && !rmenu.contains(n) ? n.closest("[data-tip], [data-pick], [data-tipitem]") : null);
+const tipTarget = (n) => (n && n.closest && !inTip(n) && !rmenu.contains(n) ? n.closest("[data-tip], [data-pick], [data-tipitem], [data-bcost]") : null);
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
   if (inTip(e.target)) { clearTimeout(tipHide); return; }   // keep it open while hovered

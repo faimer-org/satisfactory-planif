@@ -177,6 +177,7 @@ hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }
 #tip .t-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--tip-line); }
 #tip .t-row span { color: var(--tip-muted); }
 #tip .num { color: var(--tip-fg); }
+#tip .t-hl { color: var(--tip-accent); font-weight: 600; }   /* building cost: the part of the sheet */
 @media (prefers-reduced-motion: no-preference) { #tip:not([hidden]) { animation: tipIn .12s ease-out; } @keyframes tipIn { from { opacity: 0; transform: translateY(2px); } } }
 .contents { display: contents; }
 .card > .contents > section { padding: 16px 18px; border-top: 1px solid var(--line); min-width: 0; }
@@ -316,11 +317,6 @@ details.bldg > summary::before { content: "▸"; color: var(--muted); font-size:
 details.bldg[open] > summary::before { transform: rotate(90deg); }
 details.bldg > summary:hover::before, details.bldg > summary:hover .eyebrow { color: var(--rust); }
 details.bldg[open] > summary { margin-bottom: 6px; }
-/* building chip: [icon] name – qty [icon] part; the part never splits, it goes to the next line as a whole */
-.bchip { flex-wrap: wrap; row-gap: 2px; }
-.bchip .bname, .bchip .bpart { display: inline-flex; align-items: center; gap: 6px; }
-.bchip .bpart { white-space: nowrap; }
-.bchip .sep { color: var(--muted); }
 .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--sunk); }
 .segb { border: 0; background: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 14px; color: var(--muted); }

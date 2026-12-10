@@ -421,6 +421,50 @@ function checkImages() {
       await page.close();
     }
 
+    // History of factory buttons and of the Transport source: each choice adds an entry, Back restores it;
+    // an entry whose factory was deleted (or is already active) is skipped.
+    {
+      const three = { "sp-factories": { cur: 1, list: [1, 2, 3].map((id) => ({ id, name: String(id), goals: [{ c: "Desc_IronPlate_C", rate: id * 10 }], choices: {}, ext: {}, via: {} })) },
+        "sp-transport": { src: "free" } };
+      const { page, errors } = await open(browser, three, "#usine");
+      await page.waitForSelector('.fbtn[data-fsel="1"][aria-pressed="true"]', { timeout: 10000 });
+      const state = () => page.evaluate(() => location.hash + " " + (document.querySelector('.fbtn[aria-pressed="true"]')?.dataset.fsel || "-") +
+        " " + (document.querySelector('[data-tsrc2][aria-pressed="true"]')?.dataset.tsrc2 || ""));
+      const back = async () => { await page.goBack({ waitUntil: "commit" }); await page.waitForTimeout(150); return state(); };
+      const fwd = async () => { await page.goForward({ waitUntil: "commit" }); await page.waitForTimeout(150); return state(); };
+      const len0 = await page.evaluate(() => history.length);
+      await page.click('.fbtn[data-fsel="2"]');
+      await page.click('.fbtn[data-fsel="3"]');
+      await page.click('.modes [data-view="transport"]');
+      await page.click('[data-tsrc2="factory"]');
+      await page.click('.fbtn[data-fsel="1"]');
+      const len1 = await page.evaluate(() => history.length);
+      const seen = [await back(), await back(), await back(), await back(), await back()];
+      const want = ["#transport 3 factory", "#transport - free", "#usine 3 ", "#usine 2 ", "#usine 1 "];
+      check(len1 - len0 === 5 && JSON.stringify(seen) === JSON.stringify(want),
+        `Historique des usines · 5 entrées (${len1 - len0}), Précédent : attendu ${JSON.stringify(want)}, obtenu ${JSON.stringify(seen)}`);
+      const f2 = [await fwd(), await fwd()];
+      check(JSON.stringify(f2) === JSON.stringify(["#usine 2 ", "#usine 3 "]), `Historique des usines · Suivant : ${JSON.stringify(f2)}`);
+      // Mon usine on factory 3, delete it (factory 2 becomes active): Back skips the entries of factories 3 and 2 and shows factory 1.
+      await page.click("[data-fdel]");
+      await page.waitForSelector("#modal:not([hidden]) [data-maction]", { timeout: 10000 });
+      await page.click("#modal [data-maction]");
+      const afterDel = await state();
+      const b1 = await back();
+      check(afterDel === "#usine 2 " && b1 === "#usine 1 ", `Historique des usines · usine 3 supprimée : ${afterDel}, Précédent saute l'usine supprimée → ${b1}`);
+      // First entry (factory 1): open factory 2, delete it (factory 1 active again); Back reaches the first entry, which
+      // shows nothing new but is not skipped (skipping it would leave the site).
+      await page.click('.fbtn[data-fsel="2"]');
+      await page.click("[data-fdel]");
+      await page.waitForSelector("#modal:not([hidden]) [data-maction]", { timeout: 10000 });
+      await page.click("#modal [data-maction]");
+      const b2 = await back();
+      const onSite = await page.evaluate(() => location.href.startsWith("http://127.0.0.1"));
+      check(b2 === "#usine 1 " && onSite, `Historique des usines · la première entrée n'est pas sautée (${b2}, sur le site : ${onSite})`);
+      if (errors.length) check(false, `Historique des usines · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+
     // Trees at 390 px: a long line wraps without leaving the fold marker alone on its line,
     // and the machine icon stays on the same line as its count.
     {

@@ -91,7 +91,7 @@ function saveFS() {
   store.set("sp-factories", FS);
 }
 const saveFactory = saveFS, saveChoice = saveFS, saveExt = saveFS;
-function setFactory(id) { saveFS(); FS.cur = id; bindFactory(); saveFS(); }
+function setFactory(id) { saveFS(); FS.cur = id; bindFactory(); saveFS(); syncNav(); }
 function createFactory(nm) {
   const id = Math.max(0, ...FS.list.map((f) => f.id)) + 1;
   FS.list.push({ id, name: (nm || "").trim().slice(0, NAME_MAX) || defaultFactoryName(), goals: [], choices: {}, ext: {}, via: {} });
@@ -104,7 +104,7 @@ function deleteFactory(id) {
   saveFS();
   FS.list.splice(i, 1);
   if (FS.cur === id) FS.cur = FS.list.length ? FS.list[Math.min(i, FS.list.length - 1)].id : null;
-  bindFactory(); saveFS();
+  bindFactory(); saveFS(); syncNav();
 }
 function defaultFactoryName() { for (let i = 1; ; i++) if (!FS.list.some((f) => f.name === String(i))) return String(i); }
 function factoryNameErr(nm, id) {
@@ -886,9 +886,44 @@ function render() {
 /* ---------- interactions ---------- */
 /* Each screen the user opens (a part's sheet, Mon usine, Transport) adds a history entry, so the browser's Back button
    returns to the previous one (hashchange then shows it). The first screen at load and the #usine that replaces a shared
-   link replace the entry instead: no extra step back, and Back never reopens the link. */
-let navPush = false;
-function setHash(h) { try { if (location.hash !== "#" + h) history[navPush ? "pushState" : "replaceState"](null, "", "#" + h); } catch (e) {} }
+   link replace the entry instead: no extra step back, and Back never reopens the link.
+   Choosing another factory (Mon usine, Transport) or another source in Transport also adds an entry (navStep). Each entry
+   keeps the active factory, the Transport source and its rank (i) in its state; Back restores them (popstate). Any other
+   change of factory (creation, deletion, import, adding a part) updates the current entry's state (syncNav). */
+let navPush = false, navIdx = 0, navHash = "";
+function navState() { let src = null; try { src = T.src; } catch (e) {} return { f: FS.cur, src, i: navIdx }; }
+function setHash(h) {
+  try {
+    if (navPush && location.hash !== "#" + h) { navIdx++; history.pushState(navState(), "", "#" + h); }
+    else history.replaceState(navState(), "", "#" + h);
+  } catch (e) {}
+  navHash = location.hash;
+}
+function syncNav() { try { history.replaceState(navState(), "", location.href); } catch (e) {} }
+function navStep() { if (!navPush) return; try { navIdx++; history.pushState(navState(), "", location.href); } catch (e) {} }
+/* What an entry shows: the factory only counts in Mon usine and in Transport fed by a factory, the source only in Transport. */
+function navKey(h, f, src) {
+  if (h === "#usine") return h + "|" + f;
+  if (h === "#transport") return h + "|" + src + (src === "factory" ? "|" + f : "");
+  return h;
+}
+window.addEventListener("popstate", (e) => {
+  const s = isObj(e.state) ? e.state : {}, back = Number.isInteger(s.i) && s.i < navIdx;
+  if (Number.isInteger(s.i)) navIdx = s.i;
+  const sameScreen = location.hash === navHash;
+  navHash = location.hash;
+  const f = FS.list.some((x) => x.id === s.f) ? s.f : FS.cur;   // a deleted factory: keep the active one
+  const src = s.src === "free" || s.src === "factory" ? s.src : T.src;
+  if (sameScreen && navKey(navHash, f, src) === navKey(navHash, FS.cur, T.src)) {
+    // nothing to show (its factory was deleted, or is already active): skip the entry in the same direction;
+    // the first entry (i = 0) is never skipped backwards, so Back cannot leave the site by itself
+    if (back) { if (navIdx > 0) history.back(); } else history.forward();
+    return;
+  }
+  if (f !== FS.cur) setFactory(f);
+  if (src !== T.src) { T.src = src; saveT(); }
+  if (sameScreen) render();   // otherwise hashchange shows the new screen
+});
 function select(c) {
   if (!D.items[c]) return;
   if (c !== sel) othersOpen.main = othersOpen.byp = false;   // another part: its recipe groups start folded (kept when coming back from Mon usine or Transport)
@@ -980,7 +1015,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const fs = e.target.closest("[data-fsel]");
-  if (fs) { if (+fs.dataset.fsel !== FS.cur) { setFactory(+fs.dataset.fsel); render(); } const b = document.querySelector(`[data-fsel="${FS.cur}"]`); if (b) b.focus(); return; }
+  if (fs) { if (+fs.dataset.fsel !== FS.cur) { navStep(); setFactory(+fs.dataset.fsel); render(); } const b = document.querySelector(`[data-fsel="${FS.cur}"]`); if (b) b.focus(); return; }
   if (e.target.closest("[data-fnew]")) { newFactoryDialog(); return; }
   if (e.target.closest("[data-frename]")) { renameFactoryDialog(); return; }
   if (e.target.closest("[data-fdel]")) {
@@ -1056,6 +1091,8 @@ function fromHash() {
   return Object.keys(D.items).find((k) => hashOf(k) === h) || null;
 }
 window.addEventListener("hashchange", () => {
+  if (!isObj(history.state)) navIdx++;   // an address typed by hand: a new entry, without state
+  navHash = location.hash;
   const t = fromHash();
   if (t === "share") openShared();
   else if (t === "usine") { if (view !== "factory") showFactory(); }
@@ -1752,7 +1789,7 @@ document.addEventListener("focusout", (e) => {   // restore valid values when le
 document.addEventListener("click", (e) => {
   const t = e.target;
   const s2 = t.closest("[data-tsrc2]");
-  if (s2) { T.src = s2.dataset.tsrc2; saveT(); render(); return; }
+  if (s2) { if (s2.dataset.tsrc2 !== T.src) { navStep(); T.src = s2.dataset.tsrc2; saveT(); syncNav(); render(); } return; }
   const tb = t.closest("[data-tbelt]");
   if (tb) { T.belt = +tb.dataset.tbelt; saveT(); render(); return; }
   const sp = t.closest("[data-tsplit]");
@@ -1893,6 +1930,7 @@ fetch("assets/data.json").then((r) => r.json()).then((data) => {
     f.goals = f.goals.filter((g) => D.items[g.c]);
   }
   bindFactory(); saveFS();
+  if (isObj(history.state) && Number.isInteger(history.state.i)) navIdx = history.state.i;   // reload: keep the entry's rank
   const saved = store.get("sp-sel", null);
   sel = saved && D.items[saved] ? saved : "Desc_IronPlateReinforced_C";
   const t = fromHash();

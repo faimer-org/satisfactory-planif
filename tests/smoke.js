@@ -741,6 +741,10 @@ function checkImages() {
       const { page, errors } = await open(browser, five, "#usine", { width: 390, height: 800 });
       await page.waitForSelector("[data-fnew]", { timeout: 10000 });
       const plus = await page.$eval("[data-fnew]", (b) => b.getAttribute("aria-disabled") + " · " + b.dataset.tip);
+      const dupB = await page.$eval("[data-fdup]", (b) => b.getAttribute("aria-disabled") + " · " + b.dataset.tip);
+      await page.click("[data-fdup]", { force: true });
+      const dupNoDialog = await page.$eval("#modal", (m) => m.hidden) && /Maximum de 5 usines/.test(await page.$eval("#toast", (t) => t.textContent));
+      check(dupB === "true · Maximum de 5 usines atteint : supprimez-en une pour en créer une autre." && dupNoDialog, `5 usines · « Dupliquer » grisé (${dupB}), pas de fenêtre (${dupNoDialog})`);
       await page.click("[data-fnew]", { force: true });   // greyed out with aria-disabled (keeps its tooltip): a click explains instead
       const noDialog = await page.$eval("#modal", (m) => m.hidden) && /Maximum de 5 usines/.test(await page.$eval("#toast", (t) => t.textContent));
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -751,6 +755,31 @@ function checkImages() {
       check(plus === "true · Maximum de 5 usines atteint : supprimez-en une pour en créer une autre." && noDialog && nw === "true" && over <= 0,
         `5 usines · « + » grisé (${plus}), pas de fenêtre (${noDialog}), « Nouvelle usine » grisé (${nw}), débordement à 390 px ${over} px`);
       if (errors.length) check(false, `5 usines · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
+      // "Dupliquer": a copy of the active factory (parts, recipes, extraction, transport) under a unique name, made active;
+      // tooltip of a factory button: its parts, their rate, the alternate recipe of a part
+      const st = mkF([["Nord", [{ c: "Desc_IronIngot_C", rate: 65 }, { c: "Desc_IronPlate_C", rate: 20 }]], ["Nord (copie)", [{ c: "Desc_IronPlate_C", rate: 5 }]], ["Vide", []]]);
+      Object.assign(st["sp-factories"].list[0], { choices: { Desc_IronIngot_C: "Recipe_Alternate_PureIronIngot_C" }, ext: { Desc_OreIron_C: { p: "Pure" } }, via: { Desc_OreIron_C: "train" } });
+      const { page, errors } = await open(browser, st, "#usine");
+      await page.waitForSelector("[data-fdup]", { timeout: 10000 });
+      const order = await page.$$eval(".fact .btn", (bs) => bs.map((b) => b.textContent).join(","));
+      await page.click("[data-fdup]");
+      const title = await page.$eval("#mtitle", (e) => e.textContent), def = await page.$eval("#fname", (i) => i.value);
+      await page.keyboard.press("Enter");
+      const s = await page.evaluate(FSK), a = s.list[0], b = s.list[3];
+      const same = b && JSON.stringify([a.goals, a.choices, a.ext, a.via]) === JSON.stringify([b.goals, b.choices, b.ext, b.via]);
+      const toastTxt = await page.$eval("#toast", (t) => t.textContent);
+      check(order === "Renommer,Dupliquer,Vider l'usine,Supprimer l'usine" && title === "Dupliquer l'usine" && def === "Nord (copie 2)"
+        && s.list.length === 4 && s.cur === b.id && b.name === "Nord (copie 2)" && same && toastTxt === "L'usine « Nord (copie 2) » a été créée, copie de l'usine « Nord ».",
+        `Dupliquer · boutons ${order}, nom proposé ${def}, ${s.list.length} usines, copie identique ${same}, « ${toastTxt} »`);
+      const tipOf = async (sel) => { await page.mouse.move(0, 0); await page.waitForSelector("#tip[hidden]", { state: "attached", timeout: 3000 }); await page.hover(sel); await page.waitForSelector("#tip:not([hidden])", { timeout: 3000 }); return page.$eval("#tip", (t) => t.innerText.replace(/\s+/g, " ").trim()); };
+      const t1 = await tipOf('.fsel [data-fsel="1"]');
+      const t3 = await tipOf('.fsel [data-fsel="3"]');
+      check(t1 === "USINE NORD · 2 PIÈCES Lingot de fer 65/min ALT. Lingot de fer pur Plaque de fer 20/min" && t3 === "USINE VIDE · VIDE Aucune pièce demandée.",
+        `Infobulle d'usine · « ${t1} » · « ${t3} »`);
+      if (errors.length) check(false, `Dupliquer · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }
     {

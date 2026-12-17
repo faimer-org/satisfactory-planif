@@ -52,6 +52,8 @@ npm test
 | Recherche du catalogue | « boitier » trouve Boîtiers en aluminium ; « PETROLE BRUT » et « pétrole brut » trouvent Pétrole brut, et lui seul |
 | Les trois vues à 390 px | aucun défilement horizontal |
 | Toutes les pages testées | aucune ressource en erreur HTTP (404…) ni échec réseau ; le script Cloudflare Web Analytics se charge, ses envois vers `cloudflareinsights.com` sont simulés (refusés par CORS depuis localhost, et pas de visite de test dans les statistiques) |
+| Dupliquer l'usine « Nord » (Lingot de fer 65/min en Lingot de fer pur, Plaque de fer 20/min, gisement de fer pur, fer en train), une usine « Nord (copie) » existe déjà | boutons Renommer, Dupliquer, Vider l'usine, Supprimer l'usine ; nom proposé « Nord (copie 2) » ; la copie a les mêmes pièces, recettes, extraction et transport, et devient l'usine active ; à 5 usines, « Dupliquer » grisé, un clic affiche le toast |
+| Infobulle du bouton de l'usine « Nord » ci-dessus, puis d'une usine vide | « Usine Nord · 2 pièces », Lingot de fer 65/min avec « Alt. Lingot de fer pur », Plaque de fer 20/min ; « Usine Vide · vide », « Aucune pièce demandée. » |
 | Icônes référencées par `data.json` (`ico`) et `machines` | fichier présent dans `assets/images/` |
 
 Tout nouveau calcul ajoute un cas ici et dans `tests/smoke.js`, avec le détail du calcul à la main.

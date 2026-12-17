@@ -166,6 +166,7 @@ h2 .tag { font-size: 13px; vertical-align: middle; }
 .g-rate input { width: 110px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--mono); text-align: right; }
 .tag.tgt { color: var(--rust); }
 td .sub { display: block; color: var(--ok); font-size: 14px; }
+td .sub.full { color: var(--muted); }   /* MW of a step if every machine ran at 100 % */
 .note.ok { color: var(--ok); }
 .btn.danger { border-color: var(--rust); color: var(--rust); }
 hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }

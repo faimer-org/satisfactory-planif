@@ -38,19 +38,20 @@ const FACTORY_CASES = [
 ];
 
 // Extraction (Mon usine): default extractor = the smallest that covers the need alone on the node (normal by default:
-// Mk.1 60, Mk.2 120, Mk.3 240 /min), MW at 100 % = extractors needed (fraction) × power, like the machines.
-// Sculptrice 2/min: oil 252/120 × 40 = 84 ; water 63,33/120 × 20 = 10,56 ; copper 267/240 × 45 = 50,06 ; iron 262,5/240 × 45
-// = 49,22 ; coal 139,17/240 × 45 = 26,09 ; S.A.M. 106,67/120 × 15 = 13,33 ; limestone 90/120 × 15 = 11,25 ; caterium
-// 62,4/120 × 15 = 7,8 ; bauxite 53,33/60 × 5 = 4,44 ; quartz 26,67/60 × 5 = 2,22 → 258,98 MW, 14 extractors (3+1+2+2+1+1+1+1+1+1).
-// Production: 102 machines, 1 131,84 MW → 116 machines, 1 390,82 MW.
+// Mk.1 60, Mk.2 120, Mk.3 240 /min). Real MW: whole extractors at 100 %, the last at the clock it needs, drawing
+// power × clock^1,321929 (the game's mPowerConsumptionExponent); "à 100 %" = every extractor at full power.
+// Sculptrice 2/min (extractors needed, real MW): oil 252/120 = 2,1 → 2 × 40 + 40 × 0,1^1,321929 = 81,91 (120 at 100 %) ;
+// water 63,33/120 = 0,5278 → 20 × 0,5278^1,321929 = 8,59 (20) ; copper 267/240 → 47,51 (90) ; iron 262,5/240 → 46,97 (90) ;
+// coal 139,17/240 → 21,89 (45) ; S.A.M. 106,67/120 → 12,84 (15) ; limestone 90/120 = 0,75 → 15 × 0,75^1,321929 = 10,25 (15) ;
+// caterium 62,4/120 → 6,32 (15) ; bauxite 53,33/60 → 4,28 (5) ; quartz 26,67/60 → 1,71 (5) → 242,27 MW, 14 extractors.
 const EXTRACTION_CASES = [
   { name: "Sculptrice biochimique 2/min · extraction par défaut", ext: {},
-    stats: ["116 machines au total dont 14 extracteurs", "1 390,82 MW à 100 % dont 258,98 MW d'extraction"],
-    cards: { "Calcaire": "1 Foreuse Mk.2 11,25 MW · gisement normal", "Minerai de fer": "2 Foreuses Mk.3 49,22 MW · gisement normal",
-             "Pétrole brut": "3 Puits de pétrole 84 MW · gisement normal", "Eau": "1 Pompe à eau 10,56 MW" } },
-  // pure node: Mk.1 gives 120/min ≥ 90 → 1 Mk.1, 90/120 × 5 = 3,75 MW
+    statsHas: ["116 machines au total dont 14 extracteurs", "dont 242,27 MW d'extraction"],
+    cards: { "Calcaire": "1 Foreuse Mk.2 10,25 MW (15 à 100 %) · gisement normal", "Minerai de fer": "2 Foreuses Mk.3 46,97 MW (90 à 100 %) · gisement normal",
+             "Pétrole brut": "3 Puits de pétrole 81,91 MW (120 à 100 %) · gisement normal", "Eau": "1 Pompe à eau 8,59 MW (20 à 100 %)" } },
+  // pure node: Mk.1 gives 120/min ≥ 90 → 1 Mk.1 at 75 %: 5 × 0,75^1,321929 = 3,42 MW
   { name: "Sculptrice biochimique 2/min · calcaire en gisement pur", ext: { Desc_Stone_C: { p: "Pure" } },
-    cards: { "Calcaire": "1 Foreuse Mk.1 3,75 MW · gisement pur" } },
+    cards: { "Calcaire": "1 Foreuse Mk.1 3,42 MW (5 à 100 %) · gisement pur" } },
 ];
 
 // Transport: one line carried by train, expected wagon count.
@@ -134,23 +135,38 @@ function checkImages() {
 
     const extText = (page) => page.$$eval(".raws .raw", (els) => Object.fromEntries(els.map((e) =>
       [e.querySelector("button.link")?.textContent.trim(), e.querySelector(".ext")?.innerText.replace(/\s+/g, " ").trim()])));
+    {
+      // Real MW, Plaque de fer 30/min: 1,5 constructors (20/min each) → 4 + 4 × 0,5^1,321929 = 4 + 1,6 = 5,6 MW (8 at 100 %);
+      // 45 ingots/min = 1,5 smelters (30/min) → 5,6 MW (8); 45 ore/min = 0,75 Mk.1 (60/min) → 5 × 0,75^1,321929 = 3,42 MW (5).
+      // Total 14,62 MW, 21 MW at 100 % (linear before: 6 + 6 + 3,75 = 15,75).
+      const { page, errors } = await open(browser, { "sp-factory": [{ c: "Desc_IronPlate_C", rate: 30 }], "sp-view": "factory" }, "#usine");
+      await page.waitForSelector(".raws .raw .ext", { timeout: 10000 });
+      const tile = await page.$$eval(".stat", (els) => els[1].innerText.replace(/\s+/g, " ").trim());
+      const rows = await page.$$eval("tbody tr[id^=row-]", (rs) => rs.map((r) => r.id.slice(4) + " " + r.cells[3].innerText.replace(/\s+/g, " ").trim()).join(" | "));
+      check(tile === "14,62 MW consommés 21 MW si tout tourne à 100 % dont 3,42 MW d'extraction"
+        && rows === "Desc_IronPlate_C 5,6 8 à 100 % | Desc_IronIngot_C 5,6 8 à 100 %",
+        `MW réels · Plaque de fer 30/min : tuile « ${tile} », étapes « ${rows} »`);
+      if (errors.length) check(false, `MW réels · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
     for (const t of EXTRACTION_CASES) {
       const { page, errors } = await open(browser, { "sp-factory": [{ c: "Desc_SpaceElevatorPart_10_C", rate: 2 }], "sp-extract": t.ext, "sp-view": "factory" }, "#usine");
       await page.waitForSelector(".raws .raw .ext", { timeout: 10000 });
-      if (t.stats) {
-        const st = await page.$$eval(".stat", (els) => els.slice(0, 2).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
-        check(JSON.stringify(st) === JSON.stringify(t.stats), `${t.name} · tuiles : attendu ${JSON.stringify(t.stats)}, obtenu ${JSON.stringify(st)}`);
+      if (t.statsHas) {
+        const st = (await page.$$eval(".stat", (els) => els.slice(0, 2).map((e) => e.innerText.replace(/\s+/g, " ").trim()))).join(" | ");
+        check(t.statsHas.every((x) => st.includes(x)), `${t.name} · tuiles : attendu ${JSON.stringify(t.statsHas)}, obtenu « ${st} »`);
       }
       const ex = await extText(page);
       for (const [k, v] of Object.entries(t.cards)) check(ex[k] === v, `${t.name} · ${k} : attendu « ${v} », obtenu « ${ex[k]} »`);
       if (!Object.keys(t.ext).length) {
-        // choosing Mk.1 for limestone (normal node): 90/60 → 2 Mk.1, 1,5 × 5 = 7,5 MW; the choice is saved, then reset
+        // choosing Mk.1 for limestone (normal node): 90/60 = 1,5 → 2 Mk.1, 5 + 5 × 0,5^1,321929 (= 0,4) = 7 MW, 10 at 100 %;
+        // the choice is saved, then reset
         await page.click("#xb-Desc_Stone_C");
         await page.click('#xmenu [data-xm="Build_MinerMk1_C"]');
         const after = (await extText(page))["Calcaire"];
         const savedExt = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("sp-factories")).list[0].ext));
         const saved = await savedExt();
-        check(after === "2 Foreuses Mk.1 7,5 MW · gisement normal" && saved === '{"Desc_Stone_C":{"m":"Build_MinerMk1_C"}}',
+        check(after === "2 Foreuses Mk.1 7 MW (10 à 100 %) · gisement normal" && saved === '{"Desc_Stone_C":{"m":"Build_MinerMk1_C"}}',
           `${t.name} · choix Mk.1 pour le Calcaire : obtenu « ${after} », enregistré ${saved}`);
         await page.click("#xmenu [data-xreset]");
         const back = (await extText(page))["Calcaire"];
@@ -167,8 +183,8 @@ function checkImages() {
       const sharedX = "#usine:ModularFrameHeavy*2;;Stone=MinerMk3.Pure";
       const { page, errors } = await open(browser, {}, sharedX);
       await page.waitForSelector(".raws .raw .ext", { timeout: 10000 });
-      const lime = (await extText(page))["Calcaire"];   // 180/min on a pure node with a Mk.3: 180/480 × 45 = 16,88 MW
-      check(lime === "1 Foreuse Mk.3 16,88 MW · gisement pur", `Lien partagé avec extraction · Calcaire : obtenu « ${lime} »`);
+      const lime = (await extText(page))["Calcaire"];   // 180/min on a pure node with a Mk.3: 180/480 = 0,375 → 45 × 0,375^1,321929 = 12,31 MW
+      check(lime === "1 Foreuse Mk.3 12,31 MW (45 à 100 %) · gisement pur", `Lien partagé avec extraction · Calcaire : obtenu « ${lime} »`);
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.click("[data-share]");
       await page.waitForTimeout(300);

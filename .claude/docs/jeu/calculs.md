@@ -8,6 +8,8 @@
 - Recettes au choix pour une pièce (`recipeValues`) : seulement celles dont elle est la sortie principale, plus « Fourni de l'extérieur » (ou « Extraction » pour une ressource). Une recette qui la donne en sous-produit n'est jamais proposée : planifier la pièce avec elle ferait tourner des machines pour une autre pièce (Charbon compacté par Carburant ionisé). Un tel choix déjà enregistré dans une usine est retiré au chargement, et ignoré dans un lien partagé.
 - Résultat : `demand`, `supply`, `mach`, `raw`, `recovered`, `surplus`, `nMach`, `mw`, `flows` (consommateur → quantité), `supplyBy`.
 - Machines : « 1 machine à X % » ou « N machines, dont 1 à X % » (pas d'overclocking ni de Somersloop dans le calcul).
+- **Puissance** (`powerOf`) : le jeu fait consommer à une machine `MW × cadence^1,321929` (`mPowerConsumptionExponent`, = log2(2,5), le même pour les machines de production et les extracteurs) : à 50 %, 40 % de sa puissance ; à 25 %, 16 %. Pour n machines (n fractionnaire) : **réel** = ⌊n⌋ × MW + MW × (n − ⌊n⌋)^1,321929 (les machines entières à 100 %, la dernière à la cadence nécessaire) ; **à 100 %** = ⌈n⌉ × MW (chaque machine entière à pleine cadence : la capacité électrique à prévoir ; en jeu, une machine qui manque d'entrées s'arrête par moments et consomme moins). Exemple : 2,5 constructeurs → 8 + 4 × 0,4 = 9,6 MW réels, 12 MW à 100 % (l'ancien calcul linéaire donnait 10 MW). Machines à puissance variable : même calcul sur leur puissance moyenne.
+- Tuile « MW consommés » : le réel en grand, puis « X MW si tout tourne à 100 % » et la part d'extraction (réelle) ; infobulle d'explication. Colonne MW des étapes : le réel, et en dessous la valeur à 100 % si elle diffère.
 - Étapes : la ligne d'une pièce affiche ce qui est fabriqué (sans la part récupérée) et son surplus. Le détail d'une étape liste sa « Destination » (« 225/min pour Lingot d'aluminium » : quantité d'abord, puis la pièce qu'elle alimente), puis ses sous-produits répartis au prorata (`byprodOf`) en « Surplus réutilisé » (part de `recovered`, consommée ailleurs dans la chaîne, suivie de ses consommateurs : `usedFor`, au prorata de `flows`) et « Surplus à évacuer » (part de `surplus`).
 - Arbres : nets des sous-produits (`netSplit`) : « dont X récupérés, sous-produit de … », le reste à fabriquer ou amener.
 
@@ -16,9 +18,9 @@
 - Chaque ressource brute de « Ressources à amener » reçoit un extracteur (`data.json` → `extractors`) : foreuses Mk.1 à Mk.3 pour les solides, Puit de pétrole, Pompe à eau, Extracteur de puits de ressources pour l'azote (seul extracteur possible).
 - Débit d'un extracteur = débit à 100 % sur gisement normal × pureté (impur 0,5, normal 1, pur 2). La Pompe à eau n'a pas de pureté (120 m³/min).
 - Extracteur par défaut : la plus petite foreuse qui couvre seule le besoin sur le gisement choisi (normal par défaut) ; au-delà, plusieurs Mk.3. Exemple : 90/min → 1 Mk.2, 262,5/min → 2 Mk.3. Un choix égal au défaut n'est pas gardé : le défaut suit le besoin.
-- Nombre = besoin ÷ débit, arrondi au supérieur. MW = besoin ÷ débit × puissance (« à 100 % », comme les machines : une fraction d'extracteur compte pour sa fraction).
+- Nombre = besoin ÷ débit, arrondi au supérieur. MW comme les machines (`powerOf`) : réel, et « (X à 100 %) » quand il diffère. Exemple : 90 calcaire/min en Mk.2 (120/min) = 0,75 extracteur → 15 × 0,75^1,321929 = 10,25 MW (15 à 100 %).
 - Azote : extracteurs sans consommation, plus 1 Pressuriseur de puits de ressources (150 MW), compté pour un seul puits.
-- Tuiles : « N machines au total, dont X extracteurs » (pressuriseur compris) et « MW à 100 %, dont Y MW d'extraction ».
+- Tuiles : « N machines au total, dont X extracteurs » (pressuriseur compris) et « MW consommés, X MW si tout tourne à 100 %, dont Y MW d'extraction ».
 - Choix par ressource (extracteur, pureté) : bouton sous la carte de la ressource, fenêtre `#xmenu`, clé `sp-extract`, partagé dans le lien.
 
 ## Fiche pièce (`rawLine`)

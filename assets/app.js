@@ -54,6 +54,14 @@ const altTag = (rs) => `<span class="tag alt" data-tip="${altTip(rs)}">Alt.</spa
 const perMin = (r, c, side) => { const R = D.recipes[r]; const e = R[side].find((x) => x[0] === c); return e ? e[1] * 60 / R.t : 0; };
 const mName = (m) => D.machines[m] || m;
 const mIcon = (m) => `<img class="ico sm mico" src="assets/images/machines/${m}.png" alt="" loading="lazy" width="64" height="64">`;
+/* Power of n machines (n may be fractional) drawing mw each at 100 %. The game draws mw × clock^PEXP
+   (mPowerConsumptionExponent: 1,321929 = log2(2,5) for production machines and extractors), so a machine at 50 % uses
+   40 % of its power. real: floor(n) machines at 100 %, the last one at the clock it needs; full: every machine at 100 %. */
+const PEXP = 1.321929;
+function powerOf(n, mw) {
+  const whole = Math.ceil(n - 1e-6), full = Math.floor(n + 1e-6), frac = n - full;
+  return { real: (full + (frac > 1e-6 ? Math.pow(frac, PEXP) : 0)) * mw, full: whole * mw };
+}
 const fmtIn = (x) => String(+(+x).toFixed(2)).replace(".", ",");
 const round2 = (x) => Math.round(x * 100) / 100;
 const MAX_RATE = 100000;
@@ -188,9 +196,9 @@ function plan(targets, given = {}) {   // given: extra supply from outside the c
     const R = D.recipes[mach[c].r];
     for (const [i, a] of R.i) (flows[i] ||= {})[c] = ((flows[i] || {})[c] || 0) + a * 60 / R.t * mach[c].n;
   }
-  let nMach = 0, mw = 0;
-  for (const c in mach) { nMach += Math.ceil(mach[c].n - 1e-6); mw += mach[c].n * D.recipes[mach[c].r].mw; }
-  return { demand, supply, mach, raw, recovered, surplus, nMach, mw, converged, flows, supplyBy };
+  let nMach = 0, mw = 0, mwFull = 0;   // mw: real power (powerOf), mwFull: every machine at 100 %
+  for (const c in mach) { nMach += Math.ceil(mach[c].n - 1e-6); const p = powerOf(mach[c].n, D.recipes[mach[c].r].mw); mw += p.real; mwFull += p.full; }
+  return { demand, supply, mach, raw, recovered, surplus, nMach, mw, mwFull, converged, flows, supplyBy };
 }
 
 /* ---------- catalogue ---------- */
@@ -244,7 +252,7 @@ function extOptions(c) {                 // extractors able to take c, smallest 
 function autoExtractor(opts, rate, mul) {
   return opts.find((k) => rate <= D.extractors[k].rate * mul + EPS) || opts[opts.length - 1];
 }
-function extractionOf(c, rate) {         // { m, p, auto, per, n, whole, press, mw } or null; mw at 100 %, like the machines
+function extractionOf(c, rate) {         // { m, p, auto, per, n, whole, press, mw, mwFull } or null; mw real, mwFull all at 100 % (powerOf)
   const opts = extOptions(c);
   if (!opts.length || !(rate > EPS)) return null;
   const ch = extF[c] || {}, pur = D.extractors[opts[0]].pur;
@@ -252,17 +260,19 @@ function extractionOf(c, rate) {         // { m, p, auto, per, n, whole, press, 
   const m = ch.m && opts.includes(ch.m) ? ch.m : autoExtractor(opts, rate, mul);
   const X = D.extractors[m], per = X.rate * mul, n = rate / per;
   const press = X.press ? 1 : 0;         // one pressurizer per resource well; counted as a single well
-  return { c, m, p, opts, auto: m === autoExtractor(opts, rate, mul), per, n, whole: Math.ceil(n - 1e-6), press, mw: n * X.mw + (press ? X.press.mw : 0) };
+  const pw = powerOf(n, X.mw), pm = press ? X.press.mw : 0;
+  return { c, m, p, opts, auto: m === autoExtractor(opts, rate, mul), per, n, whole: Math.ceil(n - 1e-6), press, mw: pw.real + pm, mwFull: pw.full + pm };
 }
 function extractionTotals(P) {
   const list = Object.keys(P.raw).map((k) => extractionOf(k, P.raw[k])).filter(Boolean);
-  return { list, n: list.reduce((s, x) => s + x.whole + x.press, 0), mw: list.reduce((s, x) => s + x.mw, 0) };
+  return { list, n: list.reduce((s, x) => s + x.whole + x.press, 0), mw: list.reduce((s, x) => s + x.mw, 0), mwFull: list.reduce((s, x) => s + x.mwFull, 0) };
 }
 const extName = (x) => `${x.whole} ${pluralName(D.extractors[x.m].fr, x.whole)}`;
+const fullTxt = (real, full) => (full - real > 0.005 ? ` (<span class="num">${fmt(full)}</span> à 100 %)` : "");   // "(15 à 100 %)" when it differs
 function extLine(x) {
   const editable = x.opts.length > 1 || x.p;
   const lbl = esc(extName(x));
-  const sub = [`<span class="num">${fmt(x.mw)}</span> MW`, x.press && "+ 1 pressuriseur", x.p && `gisement ${purOf(x.p)[1]}`].filter(Boolean)
+  const sub = [`<span class="num">${fmt(x.mw)}</span> MW${fullTxt(x.mw, x.mwFull)}`, x.press && "+ 1 pressuriseur", x.p && `gisement ${purOf(x.p)[1]}`].filter(Boolean)
     .map((t, i, l) => `<span class="nw">${t}${i < l.length - 1 ? " ·" : ""}</span>`).join(" ");
   return `<small class="ext">${editable
     ? `<button type="button" class="ext-btn" id="xb-${x.c}" data-xpick="${x.c}" aria-haspopup="dialog" aria-expanded="false" aria-label="Extraction de ${esc(name(x.c))} : ${lbl}${x.p ? ", gisement " + purOf(x.p)[1] : ""}">${lbl}</button>`
@@ -281,7 +291,7 @@ function fillXmenu() {
   let h = `<h4 id="xm-title">Extraction · ${esc(name(c))}</h4>`;
   if (x.opts.length > 1) h += seg("Extracteur", x.opts.map((k, i) => `<button type="button" data-xm="${k}" aria-pressed="${k === x.m}">${esc(i ? short(k) : D.extractors[k].fr)}</button>`));
   if (x.p) h += seg("Pureté du gisement", PURITY.map(([k, l]) => `<button type="button" data-xpur="${k}" aria-pressed="${k === x.p}">${l[0].toUpperCase() + l.slice(1)}</button>`));
-  h += `<div class="res"><span><span class="num">${fmt(x.per)}${unit(c)}</span> / min par extracteur</span><b>${esc(extName(x))} · ${fmt(x.mw)} MW</b></div>`;
+  h += `<div class="res"><span><span class="num">${fmt(x.per)}${unit(c)}</span> / min par extracteur</span><b>${esc(extName(x))} · ${fmt(x.mw)} MW${fullTxt(x.mw, x.mwFull)}</b></div>`;
   const foot = [];
   if (x.opts.length > 1) foot.push("Par défaut : la plus petite foreuse qui suffit seule sur ce gisement.");
   if (X.press) foot.push(`Compté pour un seul puits : 1 ${esc(X.press.fr.toLowerCase())} (${fmt(X.press.mw)} MW) par puits, extracteurs sans consommation.`);
@@ -483,14 +493,15 @@ function choiceNote() {
 }
 
 /* ---------- shared result blocks ---------- */
+const MW_TIP = "Consommation réelle : dans chaque étape, les machines entières tournent à 100 % et la dernière à la cadence nécessaire ; sa puissance suit la cadence élevée à la puissance 1,32 (à 50 %, 40 % de sa puissance).\nSi tout tourne à 100 % : chaque machine entière à pleine cadence, la capacité électrique à prévoir.";
 function resultSections(P, targets) {
   const rawK = Object.keys(P.raw).sort((a, b) => P.raw[b] - P.raw[a]);
   const steps = Math.max(0, ...targets.map((t) => (recipeOf(t.c) ? lvlOf(t.c) + 1 : 0)));
-  const E = view === "factory" ? extractionTotals(P) : { list: [], n: 0, mw: 0 };
+  const E = view === "factory" ? extractionTotals(P) : { list: [], n: 0, mw: 0, mwFull: 0 };
   const ext = Object.fromEntries(E.list.map((x) => [x.c, x]));
   let h = `<section><div class="stats">
       <div class="stat"><b>${P.nMach + E.n}</b><span>machines au total</span>${E.n ? `<em>dont <span class="num">${E.n}</span> extracteur${E.n > 1 ? "s" : ""}</em>` : ""}</div>
-      <div class="stat"><b>${fmt(P.mw + E.mw)}</b><span>MW à 100 %</span>${E.n ? `<em>dont <span class="num">${fmt(E.mw)}</span> MW d'extraction</em>` : ""}</div>
+      <div class="stat" data-tip="${MW_TIP}"><b>${fmt(P.mw + E.mw)}</b><span>MW consommés</span><em><span class="num">${fmt(P.mwFull + E.mwFull)}</span> MW si tout tourne à 100 %</em>${E.n ? `<em>dont <span class="num">${fmt(E.mw)}</span> MW d'extraction</em>` : ""}</div>
       <div class="stat"><b>${steps}</b><span>étapes de production</span></div>
       <div class="stat"><b>${rawK.length}</b><span>entrées brutes</span></div>
     </div></section>`;
@@ -547,11 +558,11 @@ function stepsHtml(P, targets) {
     const sur = surplusOf(P, k);
     const isOpen = openRows.has(k);
     h += `<tr id="row-${k}" class="${isOpen ? "xopen" : ""}"><td><div class="it"><button class="xp" data-xp="${k}" aria-expanded="${isOpen}" aria-label="${isOpen ? "Replier" : "Déplier"} le détail de ${esc(name(k))}"><span aria-hidden="true">▸</span></button>${icon(k, "sm")}<button class="link" data-pick="${k}">${esc(name(k))}</button>${tset.has(k) ? ' <span class="tag tgt" data-tip="Pièce demandée dans votre usine">Objectif</span>' : ""}${R.alt ? " " + altTag([r]) : ""}</div></td>
-      <td class="r num">${fmt(q)}${unit(k)}/min${sur.map(([b, v]) => `<small class="sur" data-tipitem="${b}">+ ${fmt(v)}${unit(b)} ${esc(name(b))} en surplus</small>`).join("")}</td><td>${machinesTxt(n, R.m)}</td><td class="r num">${fmt(n * R.mw)}</td>
+      <td class="r num">${fmt(q)}${unit(k)}/min${sur.map(([b, v]) => `<small class="sur" data-tipitem="${b}">+ ${fmt(v)}${unit(b)} ${esc(name(b))} en surplus</small>`).join("")}</td><td>${machinesTxt(n, R.m)}</td><td class="r num">${(({ real, full }) => `${fmt(real)}${full - real > 0.005 ? `<small class="sub full">${fmt(full)} à 100 %</small>` : ""}`)(powerOf(n, R.mw))}</td>
       <td>${recipeSelect(k, "rs-" + k)}</td></tr>`;
     if (isOpen) h += `<tr class="xrow"><td colspan="5">${rowDetail(P, k, q)}</td></tr>`;
   }
-  return h + `</tbody></table></div><p class="note">De la pièce finale (en haut) vers les ressources brutes. Le triangle à gauche d'une ligne déplie sa chaîne de fabrication et sa destination ; un clic sur une destination ouvre l'étape correspondante. Changer une recette ici l'applique partout où cette pièce apparaît.</p>`;
+  return h + `</tbody></table></div><p class="note">De la pièce finale (en haut) vers les ressources brutes. MW : consommation réelle, la dernière machine réglée à la cadence nécessaire ; en dessous, si elle tournait à 100 %. Le triangle à gauche d'une ligne déplie sa chaîne de fabrication et sa destination ; un clic sur une destination ouvre l'étape correspondante. Changer une recette ici l'applique partout où cette pièce apparaît.</p>`;
 }
 function rowDetail(P, k, q) {
   const fl = P.flows[k] || {};

@@ -179,6 +179,57 @@ function checkImages() {
       await page.close();
     }
     {
+      // Clock of extractors (power shards). Plaque de fer 300/min → 450 iron ore/min, normal node.
+      // 250 %: Mk.1 150, Mk.2 300, Mk.3 600/min → 1 Mk.3 at 450/600 × 250 = 187,5 % → 2 shards (1 per started 50 % above 100);
+      //   45 × 1,875^1,321929 = 103,3 MW real, 45 × 2,5^1,321929 = 151,1 MW at 250 %.
+      // 120 %: Mk.3 = 288/min < 450 → 2 Mk.3 (n = 1,5625): 1 at 120 % (1 shard) + 1 at 67,5 % (none) → 1 shard;
+      //   45 × 1,2^1,321929 + 45 × 0,675^1,321929 = 84,03 MW, 2 × 57,27 = 114,53 MW at 120 %.
+      const st = { "sp-factories": { cur: 1, list: [{ id: 1, name: "1", goals: [{ c: "Desc_IronPlate_C", rate: 300 }], choices: {}, ext: {}, via: {} }] } };
+      const { page, errors } = await open(browser, st, "#usine");
+      await page.waitForSelector("#xb-Desc_OreIron_C", { timeout: 10000 });
+      const savedExt = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("sp-factories")).list[0].ext));
+      const sh = () => page.$eval("#xmenu .xk-sh", (e) => e.textContent.replace(/\s+/g, " ").trim()).catch(() => "");
+      await page.click("#xb-Desc_OreIron_C");
+      await page.click('#xmenu [data-xk="250"]');
+      const l250 = (await extText(page))["Minerai de fer"], s250 = await sh(), x250 = await savedExt();
+      const note = await page.$eval(".raws + .note", (e) => e.textContent.trim()).catch(() => "");
+      check(l250 === "1 Foreuse Mk.3 103,3 MW (151,1 à 250 %) · gisement normal · cadence 250 % · 2 éclats de charge"
+        && s250 === "1 extracteur à 187,5 % : 2 éclats de charge" && x250 === '{"Desc_OreIron_C":{"k":250}}' && note === "Cadences réglées : 2 éclats de charge à poser dans les extracteurs.",
+        `Cadence 250 % · « ${l250} », « ${s250} », enregistré ${x250}, « ${note} »`);
+      await page.fill("#xk-in", "120");
+      await page.press("#xk-in", "Enter");
+      const l120 = (await extText(page))["Minerai de fer"], s120 = await sh();
+      const focus = await page.evaluate(() => document.activeElement && document.activeElement.id);
+      check(l120 === "2 Foreuses Mk.3 84,03 MW (114,53 à 120 %) · gisement normal · cadence 120 % · 1 éclat de charge"
+        && s120 === "1 éclat de charge par extracteur, le dernier à 67,5 % : aucun éclat de charge · 1 éclat de charge au total" && focus === "xk-in",
+        `Cadence saisie 120 % · « ${l120} », « ${s120} », focus ${focus}`);
+      await page.fill("#xk-in", "300");
+      await page.press("#xk-in", "Enter");
+      const clamped = await page.$eval("#xk-in", (i) => i.value);
+      await page.keyboard.press("Escape");
+      await page.click("[data-share]");
+      await page.waitForTimeout(300);
+      const code = await page.evaluate(async () => { const i = document.getElementById("share-url"); const u = i ? i.value : await navigator.clipboard.readText(); return u.slice(u.indexOf("#")); });
+      await page.keyboard.press("Escape");
+      await page.click("#xb-Desc_OreIron_C");
+      await page.click('#xmenu [data-xk="100"]');
+      const x100 = await savedExt();
+      check(clamped === "250" && code === "#usine:IronPlate*300;;OreIron=@250" && x100 === "{}",
+        `Cadence 300 % ramenée à ${clamped}, lien ${code}, 100 % non enregistré ${x100}`);
+      if (errors.length) check(false, `Cadence des extracteurs · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
+      // clock in a shared link: Mk.3 on a pure node at 250 % = 1 200/min → 450/1 200 × 250 = 93,75 %, no shard;
+      // 45 × 0,9375^1,321929 = 41,32 MW real, 151,1 at 250 %; an older link without "@" still opens (cases above)
+      const { page, errors } = await open(browser, {}, "#usine:IronPlate*300;;OreIron=MinerMk3.Pure@250");
+      await page.waitForSelector(".raws .raw .ext", { timeout: 10000 });
+      const l = (await extText(page))["Minerai de fer"];
+      check(l === "1 Foreuse Mk.3 41,32 MW (151,1 à 250 %) · gisement pur · cadence 250 %", `Lien avec cadence · « ${l} »`);
+      if (errors.length) check(false, `Lien avec cadence · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
       // extraction settings travel in the share link (third part), and "Partager" writes them back
       const sharedX = "#usine:ModularFrameHeavy*2;;Stone=MinerMk3.Pure";
       const { page, errors } = await open(browser, {}, sharedX);
@@ -841,10 +892,10 @@ function checkImages() {
       await page.close();
     }
     {
-      // "Dupliquer": a copy of the active factory (parts, recipes, extraction, transport) under a unique name, made active;
+      // "Dupliquer": a copy of the active factory (parts, recipes, extraction with its clock, transport) under a unique name, made active;
       // tooltip of a factory button: its parts, their rate, the alternate recipe of a part
       const st = mkF([["Nord", [{ c: "Desc_IronIngot_C", rate: 65 }, { c: "Desc_IronPlate_C", rate: 20 }]], ["Nord (copie)", [{ c: "Desc_IronPlate_C", rate: 5 }]], ["Vide", []]]);
-      Object.assign(st["sp-factories"].list[0], { choices: { Desc_IronIngot_C: "Recipe_Alternate_PureIronIngot_C" }, ext: { Desc_OreIron_C: { p: "Pure" } }, via: { Desc_OreIron_C: "train" } });
+      Object.assign(st["sp-factories"].list[0], { choices: { Desc_IronIngot_C: "Recipe_Alternate_PureIronIngot_C" }, ext: { Desc_OreIron_C: { p: "Pure", k: 250 } }, via: { Desc_OreIron_C: "train" } });
       const { page, errors } = await open(browser, st, "#usine");
       await page.waitForSelector("[data-fdup]", { timeout: 10000 });
       const order = await page.$$eval(".fact .btn", (bs) => bs.map((b) => b.textContent).join(","));
@@ -854,9 +905,10 @@ function checkImages() {
       const s = await page.evaluate(FSK), a = s.list[0], b = s.list[3];
       const same = b && JSON.stringify([a.goals, a.choices, a.ext, a.via]) === JSON.stringify([b.goals, b.choices, b.ext, b.via]);
       const toastTxt = await page.$eval("#toast", (t) => t.textContent);
+      const oreLine = (await extText(page))["Minerai de fer"] || "";   // the copy keeps the clock (power shards) of its extraction
       check(order === "Renommer,Dupliquer,Vider l'usine,Supprimer l'usine" && title === "Dupliquer l'usine" && def === "Nord (copie 2)"
-        && s.list.length === 4 && s.cur === b.id && b.name === "Nord (copie 2)" && same && toastTxt === "L'usine « Nord (copie 2) » a été créée, copie de l'usine « Nord ».",
-        `Dupliquer · boutons ${order}, nom proposé ${def}, ${s.list.length} usines, copie identique ${same}, « ${toastTxt} »`);
+        && s.list.length === 4 && s.cur === b.id && b.name === "Nord (copie 2)" && same && b.ext.Desc_OreIron_C.k === 250 && oreLine.includes("cadence 250 %") && toastTxt === "L'usine « Nord (copie 2) » a été créée, copie de l'usine « Nord ».",
+        `Dupliquer · boutons ${order}, nom proposé ${def}, ${s.list.length} usines, copie identique ${same} (minerai de fer : « ${oreLine} »), « ${toastTxt} »`);
       const tipOf = async (sel) => { await page.mouse.move(0, 0); await page.waitForSelector("#tip[hidden]", { state: "attached", timeout: 3000 }); await page.hover(sel); await page.waitForSelector("#tip:not([hidden])", { timeout: 3000 }); return page.$eval("#tip", (t) => t.innerText.replace(/\s+/g, " ").trim()); };
       const t1 = await tipOf('.fsel [data-fsel="1"]');
       const t3 = await tipOf('.fsel [data-fsel="3"]');

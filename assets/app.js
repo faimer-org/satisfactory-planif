@@ -67,10 +67,14 @@ const qChip = (x, a, per = "") => `<button class="chip" data-pick="${x}">${icon(
    (mPowerConsumptionExponent: 1,321929 = log2(2,5) for production machines and extractors), so a machine at 50 % uses
    40 % of its power. real: floor(n) machines at 100 %, the last one at the clock it needs; full: every machine at 100 %. */
 const PEXP = 1.321929;
-function powerOf(n, mw) {
-  const whole = Math.ceil(n - 1e-6), full = Math.floor(n + 1e-6), frac = n - full;
-  return { real: (full + (frac > 1e-6 ? Math.pow(frac, PEXP) : 0)) * mw, full: whole * mw };
+function powerOf(n, mw, clock = 100) {   // clock: % of the machines (extractors with power shards); the last one runs slower
+  const c = clock / 100, whole = Math.ceil(n - 1e-6), full = Math.floor(n + 1e-6), frac = n - full;
+  return { real: (full * Math.pow(c, PEXP) + (frac > 1e-6 ? Math.pow(frac * c, PEXP) : 0)) * mw, full: whole * Math.pow(c, PEXP) * mw };
 }
+/* Clock of extractors (Mon usine, ext.k): 1 to 250 %; above 100 %, 1 power shard per started 50 % (3 shards = 250 %) */
+const MAX_CLOCK = 250;
+const clockOf = (ch) => { const k = +(ch && ch.k); return k >= 1 && k <= MAX_CLOCK ? k : 100; };
+const shardsFor = (k) => (k > 100 + 1e-9 ? Math.ceil((k - 100) / 50 - 1e-9) : 0);
 const fmtIn = (x) => String(+(+x).toFixed(2)).replace(".", ",");
 const round2 = (x) => Math.round(x * 100) / 100;
 const MAX_RATE = 100000;
@@ -291,26 +295,33 @@ function extractionOf(c, rate) {         // { m, p, auto, per, n, whole, press, 
   const opts = extOptions(c);
   if (!opts.length || !(rate > EPS)) return null;
   const ch = extF[c] || {}, pur = D.extractors[opts[0]].pur;
-  const p = pur ? purOf(ch.p)[0] : "", mul = pur ? purOf(p)[2] : 1;
+  const p = pur ? purOf(ch.p)[0] : "", k = clockOf(ch), mul = (pur ? purOf(p)[2] : 1) * k / 100;   // purity × clock
   const m = ch.m && opts.includes(ch.m) ? ch.m : autoExtractor(opts, rate, mul);
   const X = D.extractors[m], per = X.rate * mul, n = rate / per;
   const press = X.press ? 1 : 0;         // one pressurizer per resource well; counted as a single well
-  const pw = powerOf(n, X.mw), pm = press ? X.press.mw : 0;
-  return { c, m, p, opts, auto: m === autoExtractor(opts, rate, mul), per, n, whole: Math.ceil(n - 1e-6), press, mw: pw.real + pm, mwFull: pw.full + pm };
+  // a resource well is overclocked through its pressurizer (one per well); other extractors each take their shards,
+  // the last one only what its own lower clock needs
+  const pw = powerOf(n, X.mw, k), pm = press ? X.press.mw * Math.pow(k / 100, PEXP) : 0;
+  const fl = Math.floor(n + 1e-6), fr = n - fl;
+  const shards = press ? shardsFor(k) : fl * shardsFor(k) + (fr > 1e-6 ? shardsFor(fr * k) : 0);
+  return { c, m, p, k, shards, opts, auto: m === autoExtractor(opts, rate, mul), per, n, whole: Math.ceil(n - 1e-6), press, mw: pw.real + pm, mwFull: pw.full + pm };
 }
 function extractionTotals(P) {
   const list = Object.keys(P.raw).map((k) => extractionOf(k, P.raw[k])).filter(Boolean);
-  return { list, n: list.reduce((s, x) => s + x.whole + x.press, 0), mw: list.reduce((s, x) => s + x.mw, 0), mwFull: list.reduce((s, x) => s + x.mwFull, 0) };
+  return { list, n: list.reduce((s, x) => s + x.whole + x.press, 0), mw: list.reduce((s, x) => s + x.mw, 0), mwFull: list.reduce((s, x) => s + x.mwFull, 0),
+    shards: list.reduce((s, x) => s + x.shards, 0), clocked: list.some((x) => x.k !== 100) };
 }
 const extName = (x) => `${x.whole} ${pluralName(D.extractors[x.m].fr, x.whole)}`;
-const fullTxt = (real, full) => (full - real > 0.005 ? ` (<span class="num">${fmt(full)}</span> à 100 %)` : "");   // "(15 à 100 %)" when it differs
+const fullTxt = (real, full, k = 100) => (full - real > 0.005 ? ` (<span class="num">${fmt(full)}</span> à ${fmt(k)} %)` : "");   // "(15 à 100 %)" when it differs
+const shardTxt = (n) => (n ? `${n} éclat${n > 1 ? "s" : ""} de charge` : "aucun éclat de charge");
 function extLine(x) {
-  const editable = x.opts.length > 1 || x.p;
+  const editable = true;                 // the clock can always be set
   const lbl = esc(extName(x));
-  const sub = [`<span class="num">${fmt(x.mw)}</span> MW${fullTxt(x.mw, x.mwFull)}`, x.press && "+ 1 pressuriseur", x.p && `gisement ${purOf(x.p)[1]}`].filter(Boolean)
+  const sub = [`<span class="num">${fmt(x.mw)}</span> MW${fullTxt(x.mw, x.mwFull, x.k)}`, x.press && "+ 1 pressuriseur", x.p && `gisement ${purOf(x.p)[1]}`,
+    x.k !== 100 && `cadence <span class="num">${fmt(x.k)}</span> %`, x.shards && shardTxt(x.shards)].filter(Boolean)
     .map((t, i, l) => `<span class="nw">${t}${i < l.length - 1 ? " ·" : ""}</span>`).join(" ");
   return `<small class="ext">${editable
-    ? `<button type="button" class="ext-btn" id="xb-${x.c}" data-xpick="${x.c}" aria-haspopup="dialog" aria-expanded="false" aria-label="Extraction de ${esc(name(x.c))} : ${lbl}${x.p ? ", gisement " + purOf(x.p)[1] : ""}">${lbl}</button>`
+    ? `<button type="button" class="ext-btn" id="xb-${x.c}" data-xpick="${x.c}" aria-haspopup="dialog" aria-expanded="false" aria-label="Extraction de ${esc(name(x.c))} : ${lbl}${x.p ? ", gisement " + purOf(x.p)[1] : ""}${x.k !== 100 ? `, cadence ${fmt(x.k)} %` : ""}">${lbl}</button>`
     : `<span>${lbl}</span>`}<span class="sub">${sub}</span></small>`;
 }
 /* extraction settings: a small dialog under the button */
@@ -318,6 +329,12 @@ const xmenu = document.createElement("div");
 xmenu.id = "xmenu"; xmenu.setAttribute("role", "dialog"); xmenu.hidden = true;
 document.body.appendChild(xmenu);
 let xBtn = null;
+function xShardLine(x, s1, X) {         // where the power shards go
+  if (X.press) return `${shardTxt(s1)} dans le pressuriseur`;
+  const lastK = (x.n - Math.floor(x.n + 1e-6)) * x.k;   // clock of the last, slower extractor (0 when all are whole)
+  if (x.whole === 1) return `1 extracteur à <span class="num">${fmt(lastK > 1e-6 ? lastK : x.k)}</span> % : <b>${shardTxt(x.shards)}</b>`;
+  return `${shardTxt(s1)} par extracteur${x.shards !== x.whole * s1 ? `, le dernier à <span class="num">${fmt(lastK)}</span> % : ${shardTxt(shardsFor(lastK))}` : ""} · <b>${shardTxt(x.shards)}</b> au total`;
+}
 function fillXmenu() {
   const c = xBtn.dataset.xpick, P = plan(factory.filter((f) => f.rate > 0)), x = extractionOf(c, P.raw[c] || 0);
   if (!x) { closeXmenu(false); return; }
@@ -326,9 +343,15 @@ function fillXmenu() {
   let h = `<h4 id="xm-title">Extraction · ${esc(name(c))}</h4>`;
   if (x.opts.length > 1) h += seg("Extracteur", x.opts.map((k, i) => `<button type="button" data-xm="${k}" aria-pressed="${k === x.m}">${esc(i ? short(k) : D.extractors[k].fr)}</button>`));
   if (x.p) h += seg("Pureté du gisement", PURITY.map(([k, l]) => `<button type="button" data-xpur="${k}" aria-pressed="${k === x.p}">${l[0].toUpperCase() + l.slice(1)}</button>`));
-  h += `<div class="res"><span><span class="num">${fmt(x.per)}${unit(c)}</span> / min par extracteur</span><b>${esc(extName(x))} · ${fmt(x.mw)} MW${fullTxt(x.mw, x.mwFull)}</b></div>`;
-  const foot = [];
-  if (x.opts.length > 1) foot.push("Par défaut : la plus petite foreuse qui suffit seule sur ce gisement.");
+  const KS = [100, 150, 200, 250];
+  h += `<div class="lbl" id="xk-lbl">Cadence${X.press ? " du pressuriseur" : ""} (éclats de charge)</div><div class="xk"><div class="seg" role="group" aria-labelledby="xk-lbl">` +
+    KS.map((k) => `<button type="button" data-xk="${k}" aria-pressed="${k === x.k}">${k} %</button>`).join("") +
+    `</div><label class="xk-in"><input id="xk-in" type="text" inputmode="decimal" autocomplete="off" value="${fmtIn(x.k)}" aria-label="Autre cadence, en %, de 1 à ${MAX_CLOCK}"> %</label></div>`;
+  const s1 = shardsFor(x.k);
+  h += `<div class="res"><span><span class="num">${fmt(x.per)}${unit(c)}</span> / min par extracteur</span><b>${esc(extName(x))} · ${fmt(x.mw)} MW${fullTxt(x.mw, x.mwFull, x.k)}</b>` +
+    (s1 ? `<span class="xk-sh">${xShardLine(x, s1, X)}</span>` : "") + `</div>`;
+  const foot = ["Au-delà de 100 % : 1 éclat de charge par tranche de 50 % (250 % au plus). Puissance : cadence élevée à 1,32."];
+  if (x.opts.length > 1) foot.push("Par défaut : la plus petite foreuse qui suffit seule sur ce gisement, à cette cadence.");
   if (X.press) foot.push(`Compté pour un seul puits : 1 ${esc(X.press.fr.toLowerCase())} (${fmt(X.press.mw)} MW) par puits, extracteurs sans consommation.`);
   if (foot.length) h += `<p class="foot">${foot.join(" ")}</p>`;
   if (byM[x.m]) h += `<p class="foot">Fiche : ${mLink(x.m, X.fr)}${X.press && byM[x.m.replace("FrackingExtractor", "FrackingSmasher")] ? ` · ${mLink(x.m.replace("FrackingExtractor", "FrackingSmasher"), X.press.fr)}` : ""}</p>`;
@@ -342,7 +365,8 @@ function placeXmenu() {
   xmenu.style.width = w + "px";
   const h = xmenu.offsetHeight, below = innerHeight - b.bottom - 12;
   xmenu.style.left = Math.max(8, Math.min(b.left, innerWidth - w - 8)) + "px";
-  xmenu.style.top = (below >= h || below >= b.top - 12 ? b.bottom + 6 : b.top - h - 6) + "px";
+  const top = below >= h || below >= b.top - 12 ? b.bottom + 6 : b.top - h - 6;
+  xmenu.style.top = Math.max(8, Math.min(top, innerHeight - h - 8)) + "px";   // always inside the window (it scrolls if taller)
 }
 function openXmenu(btn) {
   hideTip(); closeMenu(false);
@@ -366,11 +390,11 @@ function setExtraction(c, key, val) {    // val "" = back to the default
   if (ch.m) {                            // a choice equal to the default is not kept: the default follows the need
     const P = plan(factory.filter((f) => f.rate > 0)), opts = extOptions(c);
     const pur = opts.length && D.extractors[opts[0]].pur;
-    if (ch.m === autoExtractor(opts, P.raw[c] || 0, pur ? purOf(ch.p)[2] : 1)) delete ch.m;
+    if (ch.m === autoExtractor(opts, P.raw[c] || 0, (pur ? purOf(ch.p)[2] : 1) * clockOf(ch) / 100)) delete ch.m;
   }
   if (Object.keys(ch).length) extF[c] = ch; else delete extF[c];
   saveExt();
-  const focusKey = key === "m" ? `[data-xm="${val}"]` : key === "p" ? `[data-xpur="${val}"]` : "[data-xm], [data-xpur]";
+  const focusKey = key === "m" ? `[data-xm="${val}"]` : key === "p" ? `[data-xpur="${val}"]` : key === "k" ? (xFromInput ? "#xk-in" : `[data-xk="${val || 100}"]`) : "[data-xm], [data-xpur]";
   updateResults();
   const nb = document.getElementById("xb-" + c);
   if (!nb) { closeXmenu(false); return; }
@@ -382,12 +406,27 @@ function setExtraction(c, key, val) {    // val "" = back to the default
 xmenu.addEventListener("click", (e) => {
   if (!xBtn) return;
   const c = xBtn.dataset.xpick;
-  const m = e.target.closest("[data-xm]"), p = e.target.closest("[data-xpur]");
+  const m = e.target.closest("[data-xm]"), p = e.target.closest("[data-xpur]"), k = e.target.closest("[data-xk]");
   if (m) setExtraction(c, "m", m.dataset.xm);
   else if (p) setExtraction(c, "p", p.dataset.xpur);
+  else if (k) setClock(c, +k.dataset.xk, false);
   else if (e.target.closest("[data-xreset]")) { delete extF[c]; setExtraction(c, "", ""); }
 });
-xmenu.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeXmenu(true); } });
+/* Clock typed in the field: applied on Enter or when the field is left (never re-rendered while typing) */
+let xFromInput = false;
+function setClock(c, v, fromInput) {
+  const k = v >= 1 ? Math.min(MAX_CLOCK, round2(v)) : clockOf(extF[c]);   // empty or below 1 %: back to the current value
+  xFromInput = fromInput;
+  setExtraction(c, "k", k === 100 ? "" : k);
+  xFromInput = false;
+}
+const applyClockInput = (el) => { if (xBtn) setClock(xBtn.dataset.xpick, parseNum(el.value) || 0, true); };
+xmenu.addEventListener("input", (e) => { if (e.target.id === "xk-in") sanitizeDec(e.target); });
+xmenu.addEventListener("change", (e) => { if (e.target.id === "xk-in") applyClockInput(e.target); });
+xmenu.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "xk-in") { e.preventDefault(); applyClockInput(e.target); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeXmenu(true); }
+});
 document.addEventListener("pointerdown", (e) => {
   if (!xmenu.hidden && !xmenu.contains(e.target) && !(e.target.closest && e.target.closest("[data-xpick]") === xBtn)) closeXmenu(false);
 }, true);
@@ -537,7 +576,7 @@ function resultSections(P, targets) {
   const ext = Object.fromEntries(E.list.map((x) => [x.c, x]));
   let h = `<section><div class="stats">
       <div class="stat"><b>${P.nMach + E.n}</b><span>machines au total</span>${E.n ? `<em>dont <span class="num">${E.n}</span> extracteur${E.n > 1 ? "s" : ""}</em>` : ""}</div>
-      <div class="stat" data-tip="${MW_TIP}"><b>${fmt(P.mw + E.mw)}</b><span>MW consommés</span><em><span class="num">${fmt(P.mwFull + E.mwFull)}</span> MW si tout tourne à 100 %</em>${E.n ? `<em>dont <span class="num">${fmt(E.mw)}</span> MW d'extraction</em>` : ""}</div>
+      <div class="stat" data-tip="${MW_TIP}"><b>${fmt(P.mw + E.mw)}</b><span>MW consommés</span><em><span class="num">${fmt(P.mwFull + E.mwFull)}</span> MW ${E.clocked ? "si aucune machine n'est ralentie" : "si tout tourne à 100 %"}</em>${E.n ? `<em>dont <span class="num">${fmt(E.mw)}</span> MW d'extraction</em>` : ""}</div>
       <div class="stat"><b>${steps}</b><span>étapes de production</span></div>
       <div class="stat"><b>${rawK.length}</b><span>entrées brutes</span></div>
     </div></section>`;
@@ -545,6 +584,7 @@ function resultSections(P, targets) {
   h += `<section><div class="sec-head"><h3 style="margin:0">Ressources à amener</h3>${rawK.length && view === "factory" ? `<button class="btn" data-view="transport" data-tsrc="factory">Transport : tapis, train, drones</button>` : ""}</div>` + (rawK.length ? `<div class="raws">` +
     rawK.map((k) => `<div class="raw">${icon(k)}<div><button class="link" data-pick="${k}">${esc(name(k))}</button><b>${fmt(P.raw[k])}${unit(k)} / min</b><small>${viaTxt(k, P.raw[k])}${D.items[k].raw ? "" : " · entrée non calculée"}</small>${ext[k] ? extLine(ext[k]) : ""}</div></div>`).join("") +
     `</div>` : `<p class="empty">Aucune.</p>`) +
+    (E.shards ? `<p class="note">Cadences réglées : <b class="num">${shardTxt(E.shards)}</b> à poser dans les extracteurs.</p>` : "") +
     (lg && (lg.trainW || lg.drones) ? `<p class="note">Logistique choisie : ${lg.summary} · <span class="num">${fmt(lg.mw)}</span> MW pour les gares, quais et héliports (en plus des machines).</p>` : "") +
     (P.converged ? "" : `<p class="note"><span class="tag loop">Boucle</span> Les recettes choisies forment une boucle qui ne se stabilise pas : les quantités sont indicatives.</p>`) + `</section>`;
   const rec = Object.keys(P.recovered), sur = Object.keys(P.surplus);
@@ -1291,7 +1331,8 @@ const longId = (s, pre, table) => (hasKey(table, pre + s + "_C") ? pre + s + "_C
 function shareCode(goals, choices, ext = {}) {
   const g = goals.map((f) => shortId(f.c, "Desc_") + "*" + +(+f.rate).toFixed(2)).join(",");
   const ch = Object.keys(choices).sort().map((k) => shortId(k, "Desc_") + "=" + (choices[k] ? shortId(choices[k], "Recipe_") : "")).join(",");
-  const x = Object.keys(ext).sort().map((k) => shortId(k, "Desc_") + "=" + [ext[k].m && shortId(ext[k].m, "Build_"), ext[k].p].filter(Boolean).join(".")).join(",");
+  const x = Object.keys(ext).sort().map((k) => shortId(k, "Desc_") + "=" + [ext[k].m && shortId(ext[k].m, "Build_"), ext[k].p].filter(Boolean).join(".") +
+    (clockOf(ext[k]) !== 100 ? "@" + +clockOf(ext[k]).toFixed(2) : "")).join(",");
   return SHARE + g + (ch || x ? ";" + ch : "") + (x ? ";" + x : "");
 }
 function parseShare(h) {                 // { goals, choices }, or null when no known part is found
@@ -1314,10 +1355,11 @@ function parseShare(h) {                 // { goals, choices }, or null when no 
     if (r !== null && r !== def && recipeValues(c).includes(r)) choices[c] = r;   // same rule as chooseRecipe
   }
   for (const part of xs.split(",")) {
-    const m = part.match(/^(\w+)=([\w.]+)$/);
+    const m = part.match(/^(\w+)=([\w.]*?)(?:@(\d+(?:\.\d+)?))?$/);   // "Stone=MinerMk3.Pure@250": extractor, purity, clock
     const c = m && longId(m[1], "Desc_", D.items);
     if (!c) continue;
     const opts = extOptions(c), x = {};
+    if (m[3] && opts.length && +m[3] >= 1 && +m[3] <= MAX_CLOCK && +m[3] !== 100) x.k = round2(+m[3]);
     for (const t of m[2].split(".")) {
       const k = longId(t, "Build_", D.extractors || {});
       if (k && opts.includes(k)) x.m = k;

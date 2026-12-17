@@ -54,6 +54,11 @@ npm test
 | Toutes les pages testées | aucune ressource en erreur HTTP (404…) ni échec réseau ; le script Cloudflare Web Analytics se charge, ses envois vers `cloudflareinsights.com` sont simulés (refusés par CORS depuis localhost, et pas de visite de test dans les statistiques) |
 | Dupliquer l'usine « Nord » (Lingot de fer 65/min en Lingot de fer pur, Plaque de fer 20/min, gisement de fer pur, fer en train), une usine « Nord (copie) » existe déjà | boutons Renommer, Dupliquer, Vider l'usine, Supprimer l'usine ; nom proposé « Nord (copie 2) » ; la copie a les mêmes pièces, recettes, extraction et transport, et devient l'usine active ; à 5 usines, « Dupliquer » grisé, un clic affiche le toast |
 | Infobulle du bouton de l'usine « Nord » ci-dessus, puis d'une usine vide | « Usine Nord · 2 pièces », Lingot de fer 65/min avec « Alt. Lingot de fer pur », Plaque de fer 20/min ; « Usine Vide · vide », « Aucune pièce demandée. » |
+| Catalogue, Constructeur | titre « Bâtiments 272 », Architecture repliée ; infobulle « Coût : 2 Plaque de fer renforcée · 8 Câble », « Consommation : 4 MW à 100 % » ; fiche : 24 minerai de fer (1 plaque renforcée = 6 plaques (9 lingots) + 12 vis (3 lingots)) et 8 minerai de cuivre (1 câble = 2 fils = 1 lingot de cuivre), 4 MW, « Standard · 37 » et « Alternatives · 11 », Barre de fer 15/min → 15/min (1 lingot / 4 s) |
+| Fiche Centrale nucléaire | barre d'uranium 750 000 MJ : 2 500 × 60 ÷ 750 000 = 0,2/min, 50 déchets par barre → 10/min, eau 2 500 × 1,6 × 60 ÷ 1 000 = 240 m³/min ; 3 carburants |
+| Fiche Générateur à charbon | charbon 300 MJ : 75 × 60 ÷ 300 = 15/min ; eau 75 × 10 × 60 ÷ 1 000 = 45 m³/min ; aucun déchet |
+| Fiche Foreuse Mk.3 | 120 / 240 / 480 par minute en gisement impur / normal / pur ; Précédent ×3 revient au Constructeur |
+| Pastille Établi (« Utilisé pour construire » de la Plaque de fer), machine de Mon usine (Cadre modulaire lourd 2/min) | fiche de l'Établi avec la note « Fabrication à la main » ; « Façonneuse » ouvre `#bat-manufacturermk1`, Précédent revient à Mon usine |
 | Icônes référencées par `data.json` (`ico`) et `machines` | fichier présent dans `assets/images/` |
 
 Tout nouveau calcul ajoute un cas ici et dans `tests/smoke.js`, avec le détail du calcul à la main.

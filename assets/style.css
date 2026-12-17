@@ -105,6 +105,13 @@ select.rsel { width: 100%; max-width: 320px; background: var(--sunk); border: 1p
 #xmenu .res b { font: 500 14px var(--mono); }
 #xmenu .foot { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 #xmenu .btn { margin-top: 10px; }
+#xmenu { max-height: calc(100vh - 16px); overflow-y: auto; }
+#xmenu .xk { display: flex; gap: 8px; align-items: center; }   /* clock: presets, then any value */
+#xmenu .xk .seg { flex: 1; }
+#xmenu .xk-in { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+#xmenu .xk-in input { width: 64px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; text-align: right; font: 500 13px var(--mono); color: var(--ink); }
+#xmenu .xk-sh { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+#xmenu .xk-sh b { font: inherit; color: var(--ink); }
 .tbl { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
 th { font: 500 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); text-align: left; padding: 0 8px 8px; white-space: nowrap; }

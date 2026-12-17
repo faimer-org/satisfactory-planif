@@ -53,6 +53,9 @@ npm test
 | Recherche du catalogue | « boitier » trouve Boîtiers en aluminium ; « PETROLE BRUT » et « pétrole brut » trouvent Pétrole brut, et lui seul |
 | Les trois vues à 390 px | aucun défilement horizontal |
 | Toutes les pages testées | aucune ressource en erreur HTTP (404…) ni échec réseau ; le script Cloudflare Web Analytics se charge, ses envois vers `cloudflareinsights.com` sont simulés (refusés par CORS depuis localhost, et pas de visite de test dans les statistiques) |
+| Plaque de fer 300/min (450 minerai de fer/min, gisement normal), cadence 250 % | Mk.1 150, Mk.2 300, Mk.3 600/min → 1 Mk.3 à 187,5 % : 2 éclats, 45 × 1,875^1,321929 = 103,3 MW (151,1 à 250 %) ; enregistré `{"k":250}` ; « Cadences réglées : 2 éclats de charge » |
+| Idem, 120 % saisi puis Entrée | Mk.3 = 288/min → 2 Mk.3 (n = 1,5625) : 1 à 120 % (1 éclat) + 1 à 67,5 % (aucun) → 1 éclat ; 45 × 1,2^1,321929 + 45 × 0,675^1,321929 = 84,03 MW (114,53 à 120 %) ; le focus reste dans le champ ; 300 saisi → 250 ; lien `#usine:IronPlate*300;;OreIron=@250` ; 100 % → rien d'enregistré |
+| Lien `#usine:IronPlate*300;;OreIron=MinerMk3.Pure@250` | Mk.3 pur à 250 % = 1 200/min → 450/1 200 × 250 = 93,75 %, aucun éclat ; 45 × 0,9375^1,321929 = 41,32 MW (151,1 à 250 %) |
 | Icônes référencées par `data.json` (`ico`) et `machines` | fichier présent dans `assets/images/` |
 
 Tout nouveau calcul ajoute un cas ici et dans `tests/smoke.js`, avec le détail du calcul à la main.

@@ -9,7 +9,7 @@
 - Fiche pièce, onglet « Utilisé dans », après « Tout ce qui en dépend » : « Utilisé pour construire », les bâtiments dont le coût contient directement la pièce (`buildList`), par groupe du menu de construction, coût complet en infobulle (`bcostTip`), la quantité de la pièce de la fiche en orange (`--tip-accent`). Pastille : icône et nom du bâtiment seulement. Pastilles non cliquables (un bâtiment n'a pas de fiche).
 - Onglet « Utilisé dans » : les trois sections (Directement, Tout ce qui en dépend, Utilisé pour construire) restent toujours ouvertes (`usec`) ; seuls les groupes de bâtiments se replient (`foldSec`, `<details data-fold>`), ouverts par défaut sauf Architecture. L'état est gardé en mémoire (`foldOpen`), pas dans `localStorage` : il survit aux re-rendus (filtres) et au changement de pièce, pas au rechargement. Le filtre texte porte sur le nom du bâtiment, la case FICSMAS sur le groupe FICSMAS ; le filtre de catégorie (catégories de pièces) ne s'y applique pas.
 - Recherche de pièces (catalogue, filtre des onglets de la fiche, sélecteur `#ipick`) : sur le nom français ou anglais, sans tenir compte de la casse ni des accents (`fold`, `hit`) : « boitier » trouve « Boîtiers en aluminium ».
-- Composants maison : infobulles interactives (`#tip`), menu de recettes (`#rmenu`), réglage d'extraction (`#xmenu`, boutons à bascule sous une carte de « Ressources à amener » ; Échap, clic extérieur ou défilement hors écran le ferment), sélecteur de pièce (`#ipick`), toast, modale (`#modal`, Entrée dans un champ = bouton d'action).
+- Composants maison : infobulles interactives (`#tip`), menu de recettes (`#rmenu`), réglage d'extraction (`#xmenu`, boutons à bascule sous une carte de « Ressources à amener », puis la cadence : 100 / 150 / 200 / 250 % ou un champ libre appliqué à Entrée ou en le quittant, jamais re-rendu pendant la frappe, et la répartition des éclats de charge ; la fenêtre reste dans l'écran et défile si elle est plus haute ; Échap, clic extérieur ou défilement hors écran le ferment), sélecteur de pièce (`#ipick`), toast, modale (`#modal`, Entrée dans un champ = bouton d'action).
 
 ## Usines
 
@@ -22,7 +22,7 @@
 
 ## État local (`localStorage`)
 
-`sp-factories` (`{ cur, list: [{ id, name, goals: [{c, rate}], choices, ext, via }] }` ; `ext` : ressource → `{m, p}` ; `via` : ressource → `belt` | `train` | `drone`), `sp-sel`, `sp-view`, `sp-tab-i`, `sp-tab-f`, `sp-qmode`, `sp-transport` (réglages de Transport ; son `via` sert à la saisie libre).
+`sp-factories` (`{ cur, list: [{ id, name, goals: [{c, rate}], choices, ext, via }] }` ; `ext` : ressource → `{m, p, k}` (k : cadence en %, absente à 100 %) ; `via` : ressource → `belt` | `train` | `drone`), `sp-sel`, `sp-view`, `sp-tab-i`, `sp-tab-f`, `sp-qmode`, `sp-transport` (réglages de Transport ; son `via` sert à la saisie libre).
 
 Anciennes clés, lues une seule fois quand `sp-factories` n'existe pas encore, puis plus jamais écrites : `sp-factory`, `sp-choice-f` (ou `sp-choice`), `sp-extract` et le `via` de `sp-transport` deviennent l'usine « 1 » (rien n'est créé si l'ancienne usine était vide). Toute nouvelle clé s'ajoute ici.
 

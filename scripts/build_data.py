@@ -12,7 +12,7 @@ What it does:
 - default ("std") recipe per item and the list of every recipe producing it ("opts")
 - items: en/fr names, fluid, raw resource, stack size, sink points, category, FICSMAS flag, energy (solid fuels)
 - drone: drone port trip cost (fixed MJ + MJ per metre)
-- buildings: build gun recipes (French name, build menu group, cost), for the item sheet
+- buildings: build gun recipes (names, build menu group, cost, power, power plant fuels), for the item and building sheets
 - categories come from scripts/categories.json; unknown new items go to "Autres" (edit the file to place them)
 - extractors of raw resources (miners, pumps, resource well extractor + pressurizer): name, power, rate per minute
 - icons are NOT extracted from the game: the script only flags whether assets/images/items/<Item>.png exists
@@ -159,6 +159,52 @@ BGROUP = {'Production': 'Workstations Smelters Manufacturers Miners OilProductio
 BGROUP = {s: g for g, ss in BGROUP.items() for s in ss.split()}
 bdesc = {c['ClassName']: c for c in EN['FGBuildingDescriptor']}
 vehicles = {c['ClassName'] for c in EN['FGVehicleDescriptor']}
+vdesc = {c['ClassName']: c for c in EN['FGVehicleDescriptor']}
+# Buildable class of each building (Desc_X_C -> Build_X_C; vehicles have none) and its power, for the building sheet
+bclass = {c['ClassName']: c for g, cl in EN.items() for c in cl if c['ClassName'].startswith('Build_')}
+fnum = lambda v: float(v or 0)
+item_mj = {c['ClassName']: fnum(c.get('mEnergyValue')) for cl in EN.values() for c in cl if 'mEnergyValue' in c}
+
+def power_of(o, B):
+    """(mw, [min, max]) at 100 %: constant consumption, or the range of a variable one (accelerator, converter,
+    encoder: the recipe sets it; locomotive: 25 to 110 MW)."""
+    if B is not None and 'mEstimatedMaximumPowerConsumption' in B:
+        return None, [fnum(B['mEstimatedMininumPowerConsumption']), fnum(B['mEstimatedMaximumPowerConsumption'])]
+    if B is not None:
+        mw = fnum(B.get('mPowerConsumption'))
+        return (mw or None), None
+    v = re.match(r'\(Min=([\d.]+),Max=([\d.]+)\)', vdesc.get(o, {}).get('mPowerConsumption', '') or '')
+    return (None, [float(v.group(1)), float(v.group(2))]) if v else (None, None)
+
+def generator(B):
+    """Power plant: production, and per fuel the fuel, water and waste per minute at 100 % (fluids in m³)."""
+    k, mw = B['ClassName'], fnum(B.get('mPowerProduction'))
+    if k == 'Build_GeneratorGeoThermal_C':
+        return dict(geo=True)
+    if k == 'Build_AlienPowerBuilding_C':        # Alien Power Augmenter: fixed production + grid boost, optional matrix
+        f = next(c for c in EN['FGItemDescriptorPowerBoosterFuel'])
+        return dict(mw=fnum(B['mBasePowerProduction']), boost=fnum(B['mBaseBoostPercentage']),
+                    bf=[f['ClassName'], round(60 / fnum(f['mBoostDuration']), 4), fnum(f['mBoostPercentage'])])
+    if not mw or not B.get('mFuel'):
+        return None
+    sup = fnum(B.get('mSupplementalToPowerRatio'))
+    g = dict(mw=mw, fuels=[])
+    if sup:
+        g['w'] = round(mw * sup * 60 / 1000, 4)  # supplemental water, m³/min (ratio in litres per MJ)
+    for f in B['mFuel']:
+        fc = f['mFuelClass']
+        if fc not in used:
+            continue
+        mj = item_mj.get(fc, 0) * (1000 if fluid(fc) else 1)
+        if not mj:
+            continue
+        per = mw * 60 / mj
+        row = [fc, round(per, 4)]
+        if f.get('mByproduct'):
+            row += [re.search(r'(\w+?_C)', f['mByproduct']).group(1), round(per * int(f['mByproductAmount']), 4)]
+        g['fuels'].append(row)
+    return g
+
 buildings, seen, no_icon = {}, set(), []
 for c in sorted(EN['FGRecipe'], key=lambda c: c['ClassName']):
     if 'BP_BuildGun' not in c.get('mProducedIn', '') or not unlock.get(c['ClassName']):
@@ -179,7 +225,19 @@ for c in sorted(EN['FGRecipe'], key=lambda c: c['ClassName']):
     ins = [x for x in ins if x[0] in used]
     if not ins:
         continue
-    b = dict(fr=fr, g=g, i=ins)
+    b = dict(fr=fr, en=c['mDisplayName'], g=g, i=ins)
+    B = bclass.get('Build_' + o[5:])
+    mw, rng = power_of(o, B)
+    if mw:
+        b['mw'] = mw
+    if rng:
+        b['mwr'] = rng
+    gen = B is not None and generator(B)
+    if gen:
+        b['gen'] = gen
+    # m: link from a machine, an extractor or a power plant shown elsewhere to the building sheet
+    if B is not None and (mw or rng or gen or B['ClassName'] in machines or B['ClassName'] in extractors):
+        b['m'] = B['ClassName']
     if os.path.exists(os.path.join(root, 'assets', 'images', 'buildings', o + '.png')):
         b['ico'] = o
     else:
@@ -218,7 +276,7 @@ data = dict(
                       'machines': 'classe -> nom français', 'cats': 'ordre des catégories du catalogue',
                       'extractors': 'classe -> {fr, mw, rate (/min à 100 % sur gisement normal), pur (pureté applicable), res ("solid" ou [ressources]), press (pressuriseur)}',
                       'drone': 'port de drones : {trip (MJ fixes par aller-retour), perM (MJ par mètre entre les ports)}',
-                      'buildings': 'recette de construction -> {fr, g (groupe du menu), i: [[objet, quantité]], ico (descripteur du bâtiment, si assets/images/buildings/<ico>.png existe)}',
+                      'buildings': 'recette de construction -> {fr, en, g (groupe du menu), i: [[objet, quantité]], ico (descripteur du bâtiment, si assets/images/buildings/<ico>.png existe), m (classe Build_), mw (MW à 100 %), mwr ([min, max] MW, puissance variable), gen (centrale : {mw, w (eau m³/min), fuels: [[carburant, /min, déchet, /min]]} ; {geo} ; {mw, boost, bf: [matrice, /min, bonus]})}',
                       'bcats': 'ordre des groupes de bâtiments'}),
     version='1.2 – fichiers du jeu (CommunityResources/Docs)',
     items=items, recipes=recipes, std=std, opts=opts,

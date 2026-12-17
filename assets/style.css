@@ -185,6 +185,12 @@ hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }
 .mico { opacity: .95; }
 input.bad { border-color: var(--rust) !important; outline-color: var(--rust); }
 #tip .mico { width: 18px; height: 18px; vertical-align: -4px; }
+#tip .t-goals { display: grid; gap: 6px; }   /* factory button: the parts asked for */
+#tip .t-goal { display: flex; gap: 8px; align-items: flex-start; }
+#tip .t-goal .ico { width: 24px; height: 24px; flex: none; }
+#tip .t-goal b { display: inline; font-size: 14px; }
+#tip .t-alt { font-size: 13px; color: var(--tip-muted); }
+#tip .t-alt .tag.alt { color: var(--star); }
 .xp { width: 26px; height: 26px; flex: none; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); cursor: pointer; display: inline-grid; place-items: center; padding: 0; color: var(--muted); font-size: 13px; }
 .xp:hover { border-color: var(--rust); color: var(--rust); }
 .xp[aria-expanded="true"] span { display: inline-block; transform: rotate(90deg); }
@@ -270,7 +276,8 @@ tr.flash > td { animation: rowFlash 1.6s ease-out; }
 .mactions.row .mbtn { text-align: center; justify-items: center; }
 .mbtn small { font-weight: 400; font-size: 13px; color: var(--muted); }
 .mbtn.primary small { color: inherit; opacity: .85; }
-.btn:disabled, .btn:disabled:hover { opacity: .4; cursor: not-allowed; transform: none; filter: grayscale(.5); box-shadow: none; }
+.btn:disabled, .btn:disabled:hover, .btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { opacity: .4; cursor: not-allowed; transform: none; filter: grayscale(.5); box-shadow: none; }
+.btn[aria-disabled="true"]:hover { border-color: var(--line); color: inherit; }
 .btn.danger { background: var(--rust); color: var(--rust-ink); border-color: var(--rust); }
 .btn.danger:hover { color: var(--rust-ink); filter: brightness(1.08); }
 .pickrow { display: flex; align-items: center; gap: 4px; }

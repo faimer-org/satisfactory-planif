@@ -115,6 +115,20 @@ function deleteFactory(id) {
   if (FS.cur === id) FS.cur = FS.list.length ? FS.list[Math.min(i, FS.list.length - 1)].id : null;
   bindFactory(); saveFS(); syncNav();
 }
+/* Copy of a factory (parts, recipes, extraction and transport settings) under a new name; it becomes the active one */
+function duplicateFactory(src, nm) {
+  saveFS();
+  const id = Math.max(0, ...FS.list.map((f) => f.id)) + 1, cp = JSON.parse(JSON.stringify(src));
+  FS.list.push({ ...cp, id, name: nm.trim().slice(0, NAME_MAX) });
+  setFactory(id);
+  return curF();
+}
+function copyName(nm) {   // "Nord (copie)", then "Nord (copie 2)"…; cut to NAME_MAX, unique among the factories
+  for (let i = 1; ; i++) {
+    const suf = i === 1 ? " (copie)" : ` (copie ${i})`, s = nm.slice(0, NAME_MAX - suf.length).trimEnd() + suf;
+    if (!factoryNameErr(s, null)) return s;
+  }
+}
 function defaultFactoryName() { for (let i = 1; ; i++) if (!FS.list.some((f) => f.name === String(i))) return String(i); }
 function factoryNameErr(nm, id) {
   nm = nm.trim().toLocaleLowerCase("fr");
@@ -912,8 +926,23 @@ function compoHtml(c) {                 // every part involved, standard recipes
 /* Factory selector: one button per factory; in Mon usine, a "+" to create one (greyed out at the maximum). */
 function factoryTabs(withAdd) {
   const full = FS.list.length >= MAX_FACTORIES;
-  return `<div class="fsel" role="group" aria-label="Usines">` + FS.list.map((f) => `<button type="button" class="fbtn" data-fsel="${f.id}" aria-pressed="${f.id === FS.cur}" aria-label="Usine ${esc(f.name)}, ${f.goals.length} pièce${f.goals.length > 1 ? "s" : ""}"><span class="fname">${esc(f.name)}</span>${withAdd ? `<span class="count">${f.goals.length}</span>` : ""}</button>`).join("") +
+  return `<div class="fsel" role="group" aria-label="Usines">` + FS.list.map((f) => `<button type="button" class="fbtn" data-fsel="${f.id}" data-ftip="${f.id}" aria-pressed="${f.id === FS.cur}" aria-label="Usine ${esc(f.name)}, ${f.goals.length} pièce${f.goals.length > 1 ? "s" : ""}"><span class="fname">${esc(f.name)}</span>${withAdd ? `<span class="count">${f.goals.length}</span>` : ""}</button>`).join("") +
     (withAdd ? `<button type="button" class="fbtn fadd" data-fnew="1" aria-disabled="${full}" data-tip="${full ? FULL_TIP : "Créer une usine"}" aria-label="${full ? FULL_TIP : "Créer une usine"}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : "") + `</div>`;
+}
+/* "Dupliquer": greyed out (aria-disabled, keeps its tooltip) at MAX_FACTORIES; a click then explains in a toast */
+function dupBtn() {
+  const full = FS.list.length >= MAX_FACTORIES, t = full ? FULL_TIP : "Créer une nouvelle usine avec les mêmes pièces, recettes et réglages";
+  return `<button class="btn" type="button" data-fdup="1" aria-haspopup="dialog" aria-disabled="${full}" data-tip="${t}">Dupliquer</button>`;
+}
+/* Tooltip of a factory button: the parts asked for, their rate, and the recipe when it is an alternate one */
+function factoryTip(f) {
+  let h = `<div class="t-meta" style="margin-top:0">Usine ${esc(f.name)} · ${f.goals.length ? `${f.goals.length} pièce${f.goals.length > 1 ? "s" : ""}` : "vide"}</div>`;
+  if (!f.goals.length) return h + `<div class="t-row"><span>Aucune pièce demandée.</span></div>`;
+  return h + `<div class="t-row t-goals">` + f.goals.map((g) => {
+    const r = Object.prototype.hasOwnProperty.call(f.choices, g.c) ? f.choices[g.c] || null : D.std[g.c] || null, R = r && D.recipes[r];
+    return `<div class="t-goal">${icon(g.c, "sm")}<div><b>${esc(name(g.c))}</b> <span class="num">${fmt(g.rate)}${unit(g.c)}/min</span>` +
+      (R && R.alt ? `<div class="t-alt"><span class="tag alt">Alt.</span> ${esc(R.fr.replace(/\s*\(alternative\)\s*$/i, ""))}</div>` : "") + `</div></div>`;
+  }).join("") + `</div>`;
 }
 const pieceTxt = "Ajoutez les pièces que vous voulez produire avec le bouton ci-dessous, ou avec le « + » qui apparaît au survol d'une pièce dans le catalogue.";
 function renderFactory() {
@@ -929,7 +958,7 @@ function renderFactory() {
   const n = factory.length;
   h += `<div class="card"><section class="head"><div><div class="eyebrow">${n ? `${n} pièce${n > 1 ? "s" : ""} demandée${n > 1 ? "s" : ""}` : "Usine vide"}</div><h2>Mon usine</h2></div>
       <div class="hbtns">${n ? `<button class="btn" data-share="1">Partager</button>` : ""}<button class="btn" data-import="1">Importer</button></div></section>
-    <section class="fbar">${factoryTabs(true)}<div class="fact"><button class="btn" data-frename="1">Renommer</button>${n ? `<button class="btn" data-clear="1">Vider l'usine</button>` : ""}<button class="btn fdel" data-fdel="1">Supprimer l'usine</button></div></section>`;
+    <section class="fbar">${factoryTabs(true)}<div class="fact"><button class="btn" data-frename="1">Renommer</button>${n ? `${dupBtn()}<button class="btn" data-clear="1">Vider l'usine</button>` : ""}<button class="btn fdel" data-fdel="1">Supprimer l'usine</button></div></section>`;
   if (!n) {
     return h + `<section><p class="lede" style="margin:0">Cette usine est vide. ${pieceTxt}</p>
       <button class="btn primary addgoal" data-addline="1" aria-haspopup="listbox">+ Ajouter une pièce</button></section></div>`;
@@ -1128,6 +1157,7 @@ document.addEventListener("click", (e) => {
   if (fs) { if (+fs.dataset.fsel !== FS.cur) { navStep(); setFactory(+fs.dataset.fsel); render(); } const b = document.querySelector(`[data-fsel="${FS.cur}"]`); if (b) b.focus(); return; }
   if (e.target.closest("[data-fnew]")) { newFactoryDialog(); return; }
   if (e.target.closest("[data-frename]")) { renameFactoryDialog(); return; }
+  if (e.target.closest("[data-fdup]")) { duplicateFactoryDialog(); return; }
   if (e.target.closest("[data-fdel]")) {
     const f = curF();
     if (!f) return;
@@ -1525,6 +1555,13 @@ function newFactoryDialog() {
   if (FS.list.length >= MAX_FACTORIES) { toast(FULL_TIP); return; }
   nameDialog({ title: "Nouvelle usine", value: defaultFactoryName(), label: "Créer l'usine", id: null,
     run: (nm) => { createFactory(nm); showFactory(); toast(`${cap1(fLabel(curF()))} a été créée.`); } });
+}
+function duplicateFactoryDialog() {
+  const f = curF();
+  if (!f) return;
+  if (FS.list.length >= MAX_FACTORIES) { toast(FULL_TIP); return; }
+  nameDialog({ title: "Dupliquer l'usine", value: copyName(f.name), label: "Créer la copie", id: null,
+    run: (nm) => { const lbl = fLabel(f); duplicateFactory(f, nm); showFactory(); toast(`${cap1(fLabel(curF()))} a été créée, copie de ${lbl}.`); } });
 }
 function renameFactoryDialog() {
   const f = curF();
@@ -1995,7 +2032,9 @@ function bcostTip(r, c) {   // building cost, the part c highlighted
 }
 function showTip(el) {
   const ic = el.dataset.pick || el.dataset.tipitem;
-  const html = el.dataset.tip ? esc(el.dataset.tip).replace(/\n/g, "<br>")
+  const fT = el.dataset.ftip && FS.list.find((f) => f.id === +el.dataset.ftip);
+  const html = fT ? factoryTip(fT)
+    : el.dataset.tip ? esc(el.dataset.tip).replace(/\n/g, "<br>")
     : el.dataset.bpick && D.buildings[el.dataset.bpick] ? bTip(el.dataset.bpick, el.dataset.bfor)
     : ic && D && D.items[ic] ? itemTip(ic, el.dataset.tipExtra) : "";
   if (!html) return;
@@ -2016,7 +2055,7 @@ function hideTip(keepPending) {
   tipEl = null; tip.hidden = true;
 }
 const inTip = (n) => n && tip.contains(n);
-const tipTarget = (n) => (n && n.closest && !inTip(n) && !rmenu.contains(n) ? n.closest("[data-tip], [data-pick], [data-tipitem], [data-bpick]") : null);
+const tipTarget = (n) => (n && n.closest && !inTip(n) && !rmenu.contains(n) ? n.closest("[data-tip], [data-pick], [data-tipitem], [data-bpick], [data-ftip]") : null);
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
   if (inTip(e.target)) { clearTimeout(tipHide); return; }   // keep it open while hovered

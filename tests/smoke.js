@@ -601,7 +601,7 @@ function checkImages() {
       // Iron Plate, "Utilisé pour construire": build gun costs from the game files. Établi = 3 plates + 3 rods,
       // Atelier d'équipement = 6 plates + 4 rods, Foreuse Mk.1 = 1 portable miner + 10 plates + 10 concrete.
       // 55 buildings (19 of them architecture, folded); the FICSMAS ones only with the box ticked.
-      // Chip: building icon and name only. Tooltip: full cost, the part of the sheet in orange (.t-hl).
+      // Chip: building icon and name only. Tooltip: name, full cost (the part of the sheet in orange, .t-hl), power.
       // The three sections do not fold; a folded building group stays folded when the list is re-rendered (filter)
       // and on another part's sheet.
       const { page, errors } = await open(browser, {}, "#desc-ironplate-c");
@@ -611,7 +611,7 @@ function checkImages() {
         ...[...g.querySelectorAll(".chip")].map((c) => c.textContent.trim() + "|" + c.querySelectorAll(".ico").length)]);
       await page.hover('#ulist [data-fold="b-Production"] .chip:nth-child(2)');
       await page.waitForSelector("#tip:not([hidden]) .t-hl");
-      const tip = await page.$eval("#tip", (t) => [t.textContent.trim(), t.querySelector(".t-hl").textContent, getComputedStyle(t.querySelector(".t-hl")).color]);
+      const tip = await page.$eval("#tip", (t) => [t.querySelector(".t-hl").closest(".t-row").textContent.trim(), t.querySelector(".t-hl").textContent, getComputedStyle(t.querySelector(".t-hl")).color]);
       await page.mouse.move(0, 0);   // the tooltip can cover the group heading clicked below
       await page.waitForSelector("#tip", { state: "hidden" });
       const arch = await page.$eval('#ulist [data-fold="b-Architecture"]', (d) => [d.open, d.querySelector("summary").textContent]);
@@ -635,6 +635,73 @@ function checkImages() {
       const depOpen2 = await page.$eval('#ulist [data-fold="b-Production"]', (d) => d.open);
       check(!depOpen && !depOpen2, `Utilisé pour construire · groupe Production replié : après filtre ${!depOpen}, sur la fiche Barre de fer ${!depOpen2}`);
       if (errors.length) check(false, `Plaque de fer · bâtiments · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
+      // Buildings: catalogue section, tooltip, sheet. Constructeur: 2 reinforced plates + 8 cables = 24 iron ore + 8 copper ore
+      // (1 reinforced plate = 6 iron plates (9 ingots) + 12 screws (3 rods, 3 ingots) = 12 ore; 1 cable = 2 wires = 1 copper ingot), 4 MW,
+      // 48 recipes (37 standard, 11 alternate); Barre de fer: 1 ingot per 4 s → 15/min in, 15/min out.
+      const { page, errors } = await open(browser, {}, "#desc-ironplate-c");
+      await page.waitForSelector("#catlist .cat-sep", { timeout: 10000 });
+      const sep = await page.$eval("#catlist .cat-sep", (e) => e.textContent.trim());
+      const archOpen = await page.$eval('#catlist [data-cg="b-Architecture"]', (d) => d.open);
+      await page.hover('#catlist [data-bpick="Recipe_ConstructorMk1_C"]');
+      await page.waitForSelector("#tip:not([hidden]) .t-meta");
+      const ctip = await page.$eval("#tip", (t) => [...t.querySelectorAll(".t-row")].map((r) => r.textContent.trim()).join(" | "));
+      await page.click('#catlist [data-bpick="Recipe_ConstructorMk1_C"]');
+      await page.waitForFunction(() => location.hash === "#bat-constructormk1");
+      const sheet = await page.evaluate(() => ({
+        mode: document.querySelector('.mode[data-view="item"]').textContent.trim(),
+        raw: [...document.querySelectorAll(".rc-raw .chip")].map((c) => c.textContent.trim()).join(","),
+        mw: document.querySelector(".bstats .stat").textContent.trim(),
+        groups: [...document.querySelectorAll("details.bldg > summary")].map((x) => x.textContent.trim()).join(","),
+        rod: [...document.querySelectorAll(".rcard")].find((c) => c.querySelector("b").textContent === "Barre de fer").querySelector(".bflow").textContent.replace(/\s+/g, " ").trim(),
+        on: document.querySelector(".pick.on").dataset.bpick }));
+      check(sep === "Bâtiments 272" && !archOpen && ctip === "Coût : 2 Plaque de fer renforcée · 8 Câble | Consommation : 4 MW à 100 %"
+        && sheet.mode === "Fiche bâtiment · Constructeur" && sheet.raw === "24Minerai de fer,8Minerai de cuivre" && sheet.mw === "4MW consommés à 100 %"
+        && sheet.groups === "Standard · 37,Alternatives · 11" && sheet.rod === "15/minLingot de fer→15/minBarre de fer" && sheet.on === "Recipe_ConstructorMk1_C",
+        `Fiche Constructeur · ${sep}, architecture repliée ${!archOpen}, infobulle « ${ctip} », ${JSON.stringify(sheet)}`);
+      // Nuclear: 2 500 MW, uranium rod 750 000 MJ → 2 500 × 60 / 750 000 = 0,2/min, 50 waste per rod → 10/min; water 2 500 × 1,6 × 60 / 1 000 = 240 m³/min
+      await page.evaluate(() => { location.hash = "#bat-generatornuclear"; });
+      await page.waitForSelector(".fuel");
+      const nuc = await page.$$eval(".fuel", (fs) => fs.map((f) => f.innerText.replace(/\s+/g, " ").trim()));
+      check(nuc[0] === "Barre d'uranium Énergie 750 000 MJ Consommation 0,2/min Eau 240 m³/min Déchets 10/min Déchets d'uranium" && nuc.length === 3,
+        `Fiche Centrale nucléaire · ${JSON.stringify(nuc)}`);
+      // Coal: 75 MW, coal 300 MJ → 15/min, water 75 × 10 × 60 / 1 000 = 45 m³/min; fuel generator: fuel 750 MJ/m³ → 20 m³/min
+      await page.evaluate(() => { location.hash = "#bat-generatorcoal"; });
+      await page.waitForFunction(() => document.querySelector("h2").textContent === "Générateur à charbon");
+      const coal = await page.$eval(".fuel", (f) => f.innerText.replace(/\s+/g, " ").trim());
+      check(coal === "Charbon Énergie 300 MJ Consommation 15/min Eau 45 m³/min Déchets Aucun", `Fiche Générateur à charbon · ${coal}`);
+      // Miner Mk.3: 240/min on a normal node → 120 impure, 480 pure
+      await page.evaluate(() => { location.hash = "#bat-minermk3"; });
+      await page.waitForFunction(() => document.querySelector("h2").textContent === "Foreuse Mk.3");
+      const mk3 = await page.$$eval(".tbl tbody tr", (rs) => rs.map((r) => r.innerText.replace(/\s+/g, " ").trim()).join(" | "));
+      check(mk3 === "Gisement impur 120/min | Gisement normal 240/min | Gisement pur 480/min", `Fiche Foreuse Mk.3 · ${mk3}`);
+      // Back three times: Foreuse Mk.3 → Générateur à charbon → Centrale nucléaire → Constructeur
+      await page.goBack(); await page.goBack(); await page.goBack();
+      await page.waitForFunction(() => location.hash === "#bat-constructormk1");
+      // "Utilisé pour construire" chip opens the building sheet; a machine of Mon usine too
+      await page.evaluate(() => { location.hash = "#desc-ironplate-c"; });
+      await page.waitForSelector('#ulist [data-bpick="Recipe_WorkBench_C"]');
+      await page.click('#ulist [data-bpick="Recipe_WorkBench_C"]');
+      await page.waitForFunction(() => location.hash === "#bat-workbench");
+      const hand = await page.$eval("#sheet", (e) => /Fabrication à la main/.test(e.textContent));
+      check(hand, `Fiche Établi depuis « Utilisé pour construire » · note fabrication à la main ${hand}`);
+      if (errors.length) check(false, `Fiches bâtiment · erreurs JS : ${errors.join(" | ")}`);
+      await page.close();
+    }
+    {
+      const st = { "sp-factories": { cur: 1, list: [{ id: 1, name: "1", goals: [{ c: "Desc_ModularFrameHeavy_C", rate: 2 }], choices: {}, ext: {}, via: {} }] } };
+      const { page, errors } = await open(browser, st, "#usine");
+      await page.waitForSelector("table .blink", { timeout: 10000 });
+      const first = await page.$eval("table .blink", (b) => b.textContent);
+      await page.click("table .blink");
+      await page.waitForFunction(() => location.hash === "#bat-manufacturermk1");
+      await page.goBack();
+      await page.waitForFunction(() => location.hash === "#usine");
+      await page.waitForSelector("table .blink");
+      check(first === "Façonneuse", `Mon usine · machine ${first} → fiche bâtiment, puis Précédent revient à Mon usine`);
+      if (errors.length) check(false, `Mon usine → fiche bâtiment · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
     }
     {

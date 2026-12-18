@@ -144,7 +144,7 @@ function checkImages() {
       const tile = await page.$$eval(".stat", (els) => els[1].innerText.replace(/\s+/g, " ").trim());
       const rows = await page.$$eval("tbody tr[id^=row-]", (rs) => rs.map((r) => r.id.slice(4) + " " + r.cells[3].innerText.replace(/\s+/g, " ").trim()).join(" | "));
       check(tile === "14,62 MW consommés 21 MW si tout tourne à 100 % dont 3,42 MW d'extraction"
-        && rows === "Desc_IronPlate_C 5,6 8 à 100 % | Desc_IronIngot_C 5,6 8 à 100 %",
+        && rows === "Desc_IronPlate_C 5,6 | Desc_IronIngot_C 5,6",
         `MW réels · Plaque de fer 30/min : tuile « ${tile} », étapes « ${rows} »`);
       if (errors.length) check(false, `MW réels · erreurs JS : ${errors.join(" | ")}`);
       await page.close();
@@ -722,12 +722,37 @@ function checkImages() {
         raw: [...document.querySelectorAll(".rc-raw .chip")].map((c) => c.textContent.trim()).join(","),
         mw: document.querySelector(".bstats .stat").textContent.trim(),
         groups: [...document.querySelectorAll("details.bldg > summary")].map((x) => x.textContent.trim()).join(","),
-        rod: [...document.querySelectorAll(".rcard")].find((c) => c.querySelector("b").textContent === "Barre de fer").querySelector(".bflow").textContent.replace(/\s+/g, " ").trim(),
+        rod: [...document.querySelectorAll('[data-rgrp="r-std"] .rbtn')].map((c) => c.innerText.replace(/\s+/g, " ").trim()).find((t) => t.startsWith("Barre de fer")),
+        alt: [...document.querySelectorAll('[data-rgrp="r-alt"] .rbtn')].map((c) => c.innerText.replace(/\s+/g, " ").trim() + (c.classList.contains("alt") ? " [jaune]" : "")).find((t) => t.startsWith("Tige")),
+        fic: document.querySelector('[data-rgrp="r-fic"]').open,
         on: document.querySelector(".pick.on").dataset.bpick }));
       check(sep === "Bâtiments 272" && !archOpen && ctip === "Coût : 2 Plaque de fer renforcée · 8 Câble | Consommation : 4 MW à 100 %"
         && sheet.mode === "Fiche bâtiment · Constructeur" && sheet.raw === "24Minerai de fer,8Minerai de cuivre" && sheet.mw === "4MW consommés à 100 %"
-        && sheet.groups === "Standard · 37,Alternatives · 11" && sheet.rod === "15/minLingot de fer→15/minBarre de fer" && sheet.on === "Recipe_ConstructorMk1_C",
+        && sheet.groups === "Standard · 32,Alternatives · 11,FICSMAS (événement) · 5" && sheet.rod === "Barre de fer 15/min"
+        && sheet.alt === "Tige d'acier ALT. 48/min [jaune]" && !sheet.fic && sheet.on === "Recipe_ConstructorMk1_C",
         `Fiche Constructeur · ${sep}, architecture repliée ${!archOpen}, infobulle « ${ctip} », ${JSON.stringify(sheet)}`);
+      // Recipe filter: "acier" → 2 standard (Poutre, Tuyau en acier), 5 alternatives (Tige d'acier, Bidon en acier, Poutre en aluminium,
+      // Tuyau en fer, Vis en acier), no FICSMAS; "neige" opens FICSMAS (Vraie neige, Boule de neige); the clear button restores the groups.
+      const rstate = () => page.evaluate(() => [...document.querySelectorAll("details[data-rgrp]")].map((d) => (d.hidden ? "-" : d.open ? "o" : "f") + d.querySelector(".rcnt").textContent).join(" "));
+      await page.fill("#brq", "acier");
+      const fAcier = await rstate();
+      await page.fill("#brq", "NEIGE");
+      const fNeige = await rstate();
+      await page.fill("#brq", "zzz");
+      const fNone = await page.$eval(".rempty", (e) => (e.hidden ? "" : e.textContent));
+      await page.click('[data-clear-for="brq"]');
+      const fClear = await rstate();
+      check(fAcier === "o2 / 32 o5 / 11 -0 / 5" && fNeige === "-0 / 32 -0 / 11 o2 / 5" && fNone === "Aucune recette ne correspond à « zzz »." && fClear === "o32 o11 f5",
+        `Fiche Constructeur · filtre des recettes : acier « ${fAcier} », neige « ${fNeige} », vide « ${fNone} », effacé « ${fClear} »`);
+      await page.click('[data-rgrp="r-alt"] .rbtn[data-pick="Desc_IronScrew_C"]');
+      await page.waitForFunction(() => location.hash === "#desc-ironscrew-c");
+      await page.goBack();
+      await page.waitForFunction(() => location.hash === "#bat-constructormk1");
+      // Refinery: Plastique gives 20/min + 10 m³/min heavy oil residue (6 s cycle: 2 plastic, 1 m³ residue)
+      await page.evaluate(() => { location.hash = "#bat-oilrefinery"; });
+      await page.waitForFunction(() => document.querySelector("h2").textContent === "Raffinerie");
+      const plast = await page.$$eval('[data-rgrp="r-std"] .rbtn', (bs) => bs.map((c) => c.innerText.replace(/\s+/g, " ").trim()).find((t) => t.startsWith("Plastique +")));
+      check(plast === "Plastique + 10 m³/min Résidus de pétrole lourd 20/min", `Fiche Raffinerie · sous-produit : ${plast}`);
       // Nuclear: 2 500 MW, uranium rod 750 000 MJ → 2 500 × 60 / 750 000 = 0,2/min, 50 waste per rod → 10/min; water 2 500 × 1,6 × 60 / 1 000 = 240 m³/min
       await page.evaluate(() => { location.hash = "#bat-generatornuclear"; });
       await page.waitForSelector(".fuel");
@@ -744,8 +769,8 @@ function checkImages() {
       await page.waitForFunction(() => document.querySelector("h2").textContent === "Foreuse Mk.3");
       const mk3 = await page.$$eval(".tbl tbody tr", (rs) => rs.map((r) => r.innerText.replace(/\s+/g, " ").trim()).join(" | "));
       check(mk3 === "Gisement impur 120/min | Gisement normal 240/min | Gisement pur 480/min", `Fiche Foreuse Mk.3 · ${mk3}`);
-      // Back three times: Foreuse Mk.3 → Générateur à charbon → Centrale nucléaire → Constructeur
-      await page.goBack(); await page.goBack(); await page.goBack();
+      // Back four times: Foreuse Mk.3 → Générateur à charbon → Centrale nucléaire → Raffinerie → Constructeur
+      await page.goBack(); await page.goBack(); await page.goBack(); await page.goBack();
       await page.waitForFunction(() => location.hash === "#bat-constructormk1");
       // "Utilisé pour construire" chip opens the building sheet; a machine of Mon usine too
       await page.evaluate(() => { location.hash = "#desc-ironplate-c"; });

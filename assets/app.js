@@ -22,7 +22,7 @@ let view = "item";                           // "item" | "building" | "factory" 
 let sheetKind = "item";                      // last sheet opened ("item" or "building"): the first tab goes back to it
 const catOpen = {};                          // catalogue groups unfolded or folded by the user (memory only)
 const othersOpen = { main: false, byp: false };   // item sheet: "Autres recettes" / "Obtenu en sous-produit" unfolded
-const foldOpen = { "b-Architecture": false };   // "Utilisé pour construire": building groups (data-fold), open unless set here; kept across parts
+const foldOpen = { "b-Architecture": false, "r-fic": false };   // "Utilisé pour construire": building groups (data-fold), open unless set here; kept across parts
 let qMode = store.get("sp-qmode", "unit");   // "unit" = for 1 part, "machine" = per minute for 1 machine
 let tab = "uses", tabI = store.get("sp-tab-i", "uses"), tabF = store.get("sp-tab-f", "steps");
 let flash = "";
@@ -33,6 +33,7 @@ const hashOf = (c) => c.toLowerCase().replace(/_/g, "-");
 const bHash = (r) => "bat-" + r.replace(/^Recipe_|_C$/g, "").toLowerCase();   // building sheet: #bat-constructormk1
 // search text: lower case, accents dropped (« boitier » finds « Boîtier », « petrole » finds « Pétrole »)
 const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const CLEAR_X = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;   // centred, unlike a "×" glyph
 const hit = (it, q) => fold(it.fr).includes(q) || fold(it.en).includes(q);   // q already folded
 
 /* ---------- data helpers ---------- */
@@ -634,11 +635,11 @@ function stepsHtml(P, targets) {
     const sur = surplusOf(P, k);
     const isOpen = openRows.has(k);
     h += `<tr id="row-${k}" class="${isOpen ? "xopen" : ""}"><td><div class="it"><button class="xp" data-xp="${k}" aria-expanded="${isOpen}" aria-label="${isOpen ? "Replier" : "Déplier"} le détail de ${esc(name(k))}"><span aria-hidden="true">▸</span></button>${icon(k, "sm")}<button class="link" data-pick="${k}">${esc(name(k))}</button>${tset.has(k) ? ' <span class="tag tgt" data-tip="Pièce demandée dans votre usine">Objectif</span>' : ""}${R.alt ? " " + altTag([r]) : ""}</div></td>
-      <td class="r num">${fmt(q)}${unit(k)}/min${sur.map(([b, v]) => `<small class="sur" data-tipitem="${b}">+ ${fmt(v)}${unit(b)} ${esc(name(b))} en surplus</small>`).join("")}</td><td>${machinesTxt(n, R.m)}</td><td class="r num">${(({ real, full }) => `${fmt(real)}${full - real > 0.005 ? `<small class="sub full">${fmt(full)} à 100 %</small>` : ""}`)(powerOf(n, R.mw))}</td>
+      <td class="r num">${fmt(q)}${unit(k)}/min${sur.map(([b, v]) => `<small class="sur" data-tipitem="${b}">+ ${fmt(v)}${unit(b)} ${esc(name(b))} en surplus</small>`).join("")}</td><td>${machinesTxt(n, R.m)}</td><td class="r num">${fmt(powerOf(n, R.mw).real)}</td>
       <td>${recipeSelect(k, "rs-" + k)}</td></tr>`;
     if (isOpen) h += `<tr class="xrow"><td colspan="5">${rowDetail(P, k, q)}</td></tr>`;
   }
-  return h + `</tbody></table></div><p class="note">De la pièce finale (en haut) vers les ressources brutes. MW : consommation réelle, la dernière machine réglée à la cadence nécessaire ; en dessous, si elle tournait à 100 %. Le triangle à gauche d'une ligne déplie sa chaîne de fabrication et sa destination ; un clic sur une destination ouvre l'étape correspondante. Changer une recette ici l'applique partout où cette pièce apparaît.</p>`;
+  return h + `</tbody></table></div><p class="note">De la pièce finale (en haut) vers les ressources brutes. MW : consommation réelle, la dernière machine réglée à la cadence nécessaire. Le triangle à gauche d'une ligne déplie sa chaîne de fabrication et sa destination ; un clic sur une destination ouvre l'étape correspondante. Changer une recette ici l'applique partout où cette pièce apparaît.</p>`;
 }
 function rowDetail(P, k, q) {
   const fl = P.flows[k] || {};
@@ -710,7 +711,7 @@ function treesHtml(targets, P) {
 
 function filterBar(kind) {
   return `<div class="ufilters">
-    <div class="sfield"><input id="uq" type="search" placeholder="Filtrer (ex. turbo)" autocomplete="off" value="${esc(uF.q)}" aria-label="Filtrer la liste"><button class="sclear" type="button" data-clear-for="uq" aria-label="Effacer le filtre">×</button></div>
+    <div class="sfield"><input id="uq" type="search" placeholder="Filtrer (ex. turbo)" autocomplete="off" value="${esc(uF.q)}" aria-label="Filtrer la liste"><button class="sclear" type="button" data-clear-for="uq" aria-label="Effacer le filtre">${CLEAR_X}</button></div>
     <select id="ucat" aria-label="Catégorie"><option value="">Toutes les catégories</option>${D.cats.map((g) => `<option${g === uF.cat ? " selected" : ""}>${esc(g)}</option>`).join("")}</select>
   </div>
   <div class="uchecks">
@@ -896,19 +897,55 @@ function bRawHtml(b) {          // raw resources for the whole cost, sub-parts i
   const raws = Object.keys(P.raw).sort((x, y) => P.raw[y] - P.raw[x]);
   return raws.length ? `<div class="rc-raw" style="margin-top:10px"><span>Ressources brutes au total, avec les recettes standard :</span><div class="chips">${raws.map((x) => qChip(x, P.raw[x])).join("")}</div></div>` : "";
 }
-function bRecipeCard(k) {       // a recipe of a production machine: per minute, 1 machine at 100 %
-  const R = D.recipes[k], f = 60 / R.t, main = R.o[0][0];
-  return `<div class="rcard${R.alt ? " alt" : ""}"><div class="rc-head">${R.alt ? altTag([k]) : ""}<b>${esc(R.fr.replace(/\s*\(alternative\)\s*$/i, ""))}</b>` +
-    `<span class="rc-mach">Sortie : <span class="num">${fmt(R.o[0][1] * f)}${unit(main)}/min</span> ${esc(name(main))}${D.buildings[byM[R.m]] && D.buildings[byM[R.m]].mwr ? ` · <span class="num">${fmt(R.mw)}</span> MW en moyenne` : ""}</span></div>` +
-    `<div class="bflow"><div class="chips">${R.i.map(([x, a]) => qChip(x, a * f, "/min")).join("")}</div><span class="ro-arrow" aria-hidden="true">→</span><div class="chips">${R.o.map(([x, a]) => qChip(x, a * f, "/min")).join("")}</div></div></div>`;
+/* A recipe of a production machine, as a button to its main output's sheet: icon, name, output per minute (1 machine at 100 %).
+   An alternative shows its own name (the icon tells the part); a small line gives what tells recipes apart: the variant of a
+   standard recipe, by-products, the average power of variable machines. */
+function bRecipeBtn(k) {
+  const R = D.recipes[k], f = 60 / R.t, [main, q] = R.o[0];
+  const rn = R.fr.replace(/\s*\(alternative\)\s*$/i, ""), pn = name(main);
+  const label = R.alt ? rn : pn;
+  const subs = [];
+  if (!R.alt && rn !== pn) subs.push(esc(rn.startsWith(pn + " (") && rn.endsWith(")") ? rn.slice(pn.length + 2, -1) : rn));
+  for (const [x, a] of R.o.slice(1)) subs.push(`+ <span class="num">${fmt(a * f)}${unit(x)}/min</span> ${esc(name(x))}`);
+  const b = D.buildings[byM[R.m]];
+  if (b && b.mwr) subs.push(`<span class="num">${fmt(R.mw)}</span> MW en moyenne`);
+  return `<button class="chip rbtn${R.alt ? " alt" : ""}" type="button" data-pick="${main}" data-s="${esc(fold([label, rn, pn, D.items[main].en, R.en || "", ...R.o.slice(1).map(([x]) => name(x))].join(" ")))}">` +
+    `${icon(main, "sm")}<span class="rb-t"><b>${esc(label)}${R.alt ? " " + altTag([k]) : ""}</b>${subs.map((x) => `<small>${x}</small>`).join("")}</span>` +
+    `<span class="num rb-q">${fmt(q * f)}${unit(main)}/min</span></button>`;
 }
+let bRq = "";                     // recipe filter of the building sheet, kept while the same building stays open
+const bRqWords = () => fold(bRq.trim()).split(/\s+/).filter(Boolean);
 function bRecipesHtml(m) {
   const rs = Object.keys(D.recipes).filter((k) => D.recipes[k].m === m);
-  const by = (a, b) => name(D.recipes[a].o[0][0]).localeCompare(name(D.recipes[b].o[0][0]), "fr") || D.recipes[a].fr.localeCompare(D.recipes[b].fr, "fr");
-  const std = rs.filter((k) => !D.recipes[k].alt).sort(by), alt = rs.filter((k) => D.recipes[k].alt).sort(by);
-  const part = (key, title, list) => (list.length ? foldSec(key, `${title} · ${list.length}`, `<div class="rcards">${list.map(bRecipeCard).join("")}</div>`) : "");
-  return `<section><h3 class="uh">Recettes · ${rs.length}</h3><p class="note" style="margin:0">Entrées et sorties par minute, pour 1 machine à 100 %.</p>` +
-    part("r-std", "Standard", std) + part("r-alt", "Alternatives", alt) + `</section>`;
+  const lab = (k) => (D.recipes[k].alt ? D.recipes[k].fr : name(D.recipes[k].o[0][0]));
+  const by = (a, b) => lab(a).localeCompare(lab(b), "fr") || D.recipes[a].fr.localeCompare(D.recipes[b].fr, "fr");
+  const ev = (k) => D.items[D.recipes[k].o[0][0]].ev;
+  const std = rs.filter((k) => !D.recipes[k].alt && !ev(k)).sort(by), alt = rs.filter((k) => D.recipes[k].alt && !ev(k)).sort(by), fic = rs.filter(ev).sort(by);
+  const part = (key, title, list) => (list.length ? foldSec(key, `${title} · <span class="rcnt" data-n="${list.length}">${list.length}</span>`, `<div class="rbtns">${list.map(bRecipeBtn).join("")}</div>`).replace("<details ", `<details data-rgrp="${key}" `) : "");
+  return `<section class="rsec"><div class="sec-head"><h3 class="uh" style="margin:0">Recettes · ${rs.length}</h3>` +
+    `<div class="sfield rsearch"><input id="brq" type="search" placeholder="Filtrer les recettes (ex. vis, acier)" autocomplete="off" value="${esc(bRq)}" aria-label="Filtrer les recettes"><button class="sclear" type="button" data-clear-for="brq" aria-label="Effacer le filtre">${CLEAR_X}</button></div></div>` +
+    `<p class="note" style="margin:6px 0 0">Sortie par minute, pour 1 machine à 100 %.</p><p class="note rempty" hidden></p>` +
+    part("r-std", "Standard", std) + part("r-alt", "Alternatives", alt) + part("r-fic", "FICSMAS (événement)", fic) + `</section>`;
+}
+/* Applies bRq to the recipe buttons in place (never re-renders the field being typed in). While filtering, groups with a hit
+   open and the others hide; their saved state (foldOpen) comes back when the filter is cleared. */
+function filterBRecipes() {
+  const sec = document.querySelector("#sheet .rsec");
+  if (!sec) return;
+  const w = bRqWords();
+  let total = 0;
+  for (const g of sec.querySelectorAll("details[data-rgrp]")) {
+    let n = 0;
+    for (const b of g.querySelectorAll(".rbtn")) { const ok = w.every((x) => b.dataset.s.includes(x)); b.hidden = !ok; if (ok) n++; }
+    const c = g.querySelector(".rcnt");
+    c.textContent = w.length ? `${n} / ${c.dataset.n}` : c.dataset.n;
+    g.hidden = w.length > 0 && !n;
+    g.open = w.length ? n > 0 : foldOpen[g.dataset.fold] !== false;
+    total += n;
+  }
+  const e = sec.querySelector(".rempty");
+  e.hidden = !w.length || total > 0;
+  e.textContent = `Aucune recette ne correspond à « ${bRq.trim()} ».`;
 }
 function bExtractorHtml(m) {
   const X = D.extractors[m];
@@ -1060,6 +1097,7 @@ function render() {
   hideTip(); closeMenu(false); closeXmenu(false); if (typeof closePicker === "function") closePicker(false);
   lvlMemo = {}; needMemo = {};
   document.getElementById("sheet").innerHTML = view === "factory" ? renderFactory() : view === "transport" ? renderTransport() : view === "building" ? renderBuilding() : renderItem();
+  if (view === "building") filterBRecipes();
   flash = "";
 }
 
@@ -1115,6 +1153,7 @@ function select(c) {
 }
 function selectBuilding(r) {
   if (!D.buildings[r]) return;
+  if (r !== bsel) bRq = "";
   bsel = r; view = sheetKind = "building"; useChoices();
   store.set("sp-bsel", r); store.set("sp-view", view);
   setHash(bHash(r));
@@ -1234,6 +1273,7 @@ document.addEventListener("change", (e) => {
 document.addEventListener("input", (e) => {
   if (e.target.id === "q") { renderCatalogue(); return; }
   if (e.target.id === "uq") { uF.q = e.target.value; refreshUList(); return; }
+  if (e.target.id === "brq") { bRq = e.target.value; filterBRecipes(); return; }
   if (e.target.id === "ipq") { document.getElementById("iplist").innerHTML = pickerList(e.target.value); return; }
   if (e.target.dataset.time) { onTimeInput(e.target); return; }
   if (e.target.dataset.trate != null || e.target.id === "tdist") { onTransportNum(e.target); return; }
@@ -1269,7 +1309,7 @@ document.addEventListener("focusout", (e) => {
 document.addEventListener("toggle", (e) => {
   const d = e.target;
   if (d.classList && d.classList.contains("others")) othersOpen[d.dataset.grp] = d.open;
-  if (d.dataset && d.dataset.fold) foldOpen[d.dataset.fold] = d.open;
+  if (d.dataset && d.dataset.fold && !(d.dataset.rgrp && bRqWords().length)) foldOpen[d.dataset.fold] = d.open;   // not while filtering recipes
   if (d.dataset && d.dataset.cg && !document.getElementById("q").value.trim()) catOpen[d.dataset.cg] = d.open;   // not while searching (all open)
   if (d.tagName === "DETAILS" && d.dataset.p) treeOpen.set(d.dataset.s + "|" + d.dataset.p, d.open);
   if (d.tagName === "DETAILS" && d.open && d.dataset.k && !d.querySelector(":scope > details, :scope > .leaf")) {
@@ -1663,7 +1703,7 @@ function pickerList(q) {
 function openPicker(btn) {
   hideTip(); closeMenu(false);
   ipBtn = btn; ipMode = btn.dataset.addline === "transport" ? "t" : "f"; btn.setAttribute("aria-expanded", "true");
-  ipick.innerHTML = `<div class="sfield"><input id="ipq" type="search" placeholder="Chercher une pièce à ajouter" autocomplete="off" aria-label="Chercher une pièce à ajouter"><button class="sclear" type="button" data-clear-for="ipq" aria-label="Effacer la recherche">×</button></div><div class="iplist" id="iplist" role="listbox" aria-label="Pièces">${pickerList("")}</div>`;
+  ipick.innerHTML = `<div class="sfield"><input id="ipq" type="search" placeholder="Chercher une pièce à ajouter" autocomplete="off" aria-label="Chercher une pièce à ajouter"><button class="sclear" type="button" data-clear-for="ipq" aria-label="Effacer la recherche">${CLEAR_X}</button></div><div class="iplist" id="iplist" role="listbox" aria-label="Pièces">${pickerList("")}</div>`;
   ipick.hidden = false;
   if (ipMode === "t") document.getElementById("ipq").placeholder = "Chercher une ressource à transporter";
   placePicker();

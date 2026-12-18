@@ -173,7 +173,6 @@ h2 .tag { font-size: 13px; vertical-align: middle; }
 .g-rate input { width: 110px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--mono); text-align: right; }
 .tag.tgt { color: var(--rust); }
 td .sub { display: block; color: var(--ok); font-size: 14px; }
-td .sub.full { color: var(--muted); }   /* MW of a step if every machine ran at 100 % */
 .note.ok { color: var(--ok); }
 .btn.danger { border-color: var(--rust); color: var(--rust); }
 hr.sep { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }
@@ -230,6 +229,7 @@ h3.uh { font-size: 20px; margin-bottom: 8px; }
 .sfield input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 .sclear { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .sclear:hover { background: var(--line); color: var(--ink); }
+.sclear svg { display: block; }
 .sfield input:placeholder-shown + .sclear { display: none; }
 .tlink { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--tip-line); text-underline-offset: 3px; }
 .tlink:hover { color: var(--tip-accent); text-decoration-color: var(--tip-accent); }
@@ -341,7 +341,22 @@ details.bldg[open] > summary { margin-bottom: 6px; }
 .segb:hover { color: var(--rust); }
 .segb[aria-pressed="true"] { background: var(--rust-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rust); }
 .chip .qn { font-weight: 500; color: var(--rust); }
-.bflow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }   /* building sheet: inputs → outputs */
+/* Building sheet: one button per recipe, to its main output's sheet */
+.rbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; margin-top: 8px; }
+.chip.rbtn { display: flex; gap: 8px; text-align: left; padding: 6px 10px 6px 6px; min-width: 0; }
+.rbtn[hidden] { display: none; }
+.rbtn.alt { border-color: var(--star); box-shadow: var(--sh-btn), inset 0 0 0 1px var(--star); }
+.rbtn.alt:hover { border-color: var(--rust); box-shadow: var(--sh-btn), inset 0 0 0 1px var(--rust); }
+.rbtn:hover b { color: var(--rust); }
+.rb-t { flex: 1 1 auto; min-width: 0; display: grid; line-height: 1.25; }
+.rb-t b { font-weight: 600; overflow-wrap: break-word; }
+.rb-t .tag { font-size: 10px; padding: 1px 4px; vertical-align: 2px; margin-left: 4px; white-space: nowrap; }
+.rb-t small { color: var(--muted); font-size: 13px; }
+.rb-q { flex: none; font-size: 14px; }
+.rsec .sec-head { margin-bottom: 0; }
+.rsearch { flex: 0 1 320px; min-width: 0; }
+.rsearch input { width: 100%; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+details[data-rgrp][hidden] { display: none; }
 .fuels { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }   /* building sheet: one card per fuel */
 .fuel { background: var(--sunk); border-radius: 6px; padding: 8px 10px; display: grid; gap: 4px; min-width: 0; }
 .fuel .fl { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
